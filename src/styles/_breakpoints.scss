@@ -1,0 +1,24 @@
+$bp-small: 390px;
+$bp-phone: 767px;
+$bp-tablet: 1023px;
+$bp-compact: 1180px;
+
+@mixin small {
+  @media (max-width: $bp-small) { @content; }
+}
+
+@mixin phone {
+  @media (max-width: $bp-phone) { @content; }
+}
+
+@mixin tablet {
+  @media (max-width: $bp-tablet) { @content; }
+}
+
+@mixin compact {
+  @media (max-width: $bp-compact) { @content; }
+}
+
+@mixin tablet-up {
+  @media (min-width: $bp-tablet + 1px) { @content; }
+}
