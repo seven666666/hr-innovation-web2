@@ -1,4 +1,7 @@
+/* responsive.scss — 通用响应式栅格：成果卡片栅格列数随断点收缩 */
+/* ---- 栅格布局 ---- */
 .res-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); }
+/* ---- 响应式断点 ---- */
 @include compact {
   .res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

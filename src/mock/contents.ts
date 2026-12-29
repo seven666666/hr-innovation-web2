@@ -1,3 +1,9 @@
+/**
+ * contents.ts — 成果栏目与展示条目初始数据
+ * 职责：定义成果栏目（CATS）与各栏目展示条目（ITEMS），并提供全栏目合集查询；不参与报送、审核与收藏等流程状态
+ */
+
+// ---- 类型定义 ----
 export interface CatDef { name: string; desc: string; count: number }
 export interface ContentItem {
   t: string; s: string; unit: string; person: string; prof: string; date: string
@@ -5,6 +11,10 @@ export interface ContentItem {
   duration?: string; speaker?: string; device?: string; system?: string; fault?: string; plays?: number
 }
 
+// ---- /类型定义 ----
+
+// ---- 栏目定义 ----
+// CATS 为栏目元数据，count 为原型演示用的展示数量，仅允许通过 useContentStore（内容仓库）读取
 export const CATS: Record<string, CatDef> = {
   tech:{name:'技术创新',desc:'收录技术攻关、成果转化、知识产权、获奖论文与对外交流等创新成果',count:30},
   xiaogai:{name:'小改小革',desc:'收录职工立足岗位形成的小发明、小创造、小革新，聚焦一线工具与工艺改进',count:24},
@@ -15,6 +25,10 @@ export const CATS: Record<string, CatDef> = {
   hangye:{name:'行业简讯',desc:'收录行业政策动态、技术前沿与企业创新交流简讯',count:0}
 }
 
+// ---- /栏目定义 ----
+
+// ---- 成果条目 ----
+// ITEMS 为原型初始条目，键为栏目 key，条目字段结构与 ContentItem 一一对应，同质度高故统一在此说明，仅允许通过 useContentStore（内容仓库）修改
 export const ITEMS: Record<string, ContentItem[]> = {
   xiaogai:[
     {t:'皮带机跑偏自动纠偏装置',s:'针对带式输送机跑偏频发问题，设计一套机械式自动纠偏装置，利用跑偏冲击力触发纠偏机构，实现无人值守自动纠偏，显著降低撕带风险。',unit:'掘进二队',person:'张矿生',prof:'掘进',date:'2026-09-12',views:1280,tag:'已推广',tagc:'g',type:'belt'},
@@ -61,10 +75,13 @@ export const ITEMS: Record<string, ContentItem[]> = {
   ],
   hangye:[]
 }
+// ---- /成果条目 ----
 
-// 全栏目合集（用于首页/全局搜索）
+// ---- 合集工具 ----
+/** 汇总所有栏目的条目，用于首页与全局搜索 */
 export function allContents(): ContentItem[] {
   const out: ContentItem[] = []
   Object.keys(ITEMS).forEach(k => out.push(...ITEMS[k]))
   return out
 }
+// ---- /合集工具 ----

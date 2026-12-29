@@ -1,8 +1,15 @@
+<!--
+  DetailView.vue — 成果详情页
+  职责：展示单条成果的简介、附件与视频信息，并支持收藏
+  依赖：useContentStore（内容仓库）/ ContentItem（展示条目类型）/ CATS（栏目字典）/ CoverImage（封面示意图）/ VideoPlayer（视频播放器）
+-->
 <template>
   <div class="detail-view">
+    <!-- ---- 返回栏 ---- -->
     <button class="back-btn" @click="goBack">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>返回{{ detailReturn === 'home' ? '首页' : '列表' }}
     </button>
+    <!-- ---- 视频模式 ---- -->
     <div v-if="cat === 'weixiu'" class="video-wrap">
       <div class="video-title-row">
         <h1>{{ item.t }}</h1>
@@ -13,6 +20,7 @@
       </div>
       <VideoPlayer :item="item" />
     </div>
+    <!-- ---- 详情主体 ---- -->
     <div v-else class="rd-layout">
       <div class="rd-main">
         <div class="rd-head">
@@ -67,6 +75,7 @@
           </div>
         </div>
       </div>
+      <!-- ---- 侧栏资料 ---- -->
       <aside class="rd-side">
         <div v-if="item.tag === '已获奖'" class="rd-box">
           <div class="rd-box-head"><h3><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="5"/><path d="m8.5 12-1 9 4.5-2.5 4.5 2.5-1-9"/></svg>证书</h3><span class="tag o">已获奖</span></div>
@@ -106,20 +115,35 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CATS, ITEMS } from '@/mock/contents'
+import { CATS, ITEMS, type ContentItem } from '@/mock/contents'
 import CoverImage from '@/components/CoverImage.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
 import { useContentStore } from '@/stores/content'
 
+// ---- 类型定义 ----
+// 详情模板会读取 ContentItem 未声明的原型补充字段（应用地点、公开范围等），在此按可选字段补齐
+type DetailItem = ContentItem & Partial<Record<'place' | 'scope' | 'statement' | 'background' | 'practice' | 'effect' | 'condition', string>>
+// ---- /类型定义 ----
+
+// ---- 数据来源 ----
 const route = useRoute()
 const router = useRouter()
 const content = useContentStore()
+// ---- /数据来源 ----
+
+// ---- 页面状态 ----
+const moreOpen = ref(false)
+// ---- /页面状态 ----
+
+// ---- 计算属性 ----
 const cat = computed(() => route.params.cat as string)
 const idx = computed(() => Number(route.params.idx))
-const moreOpen = ref(false)
+// 无历史栈时视为从首页直达，返回按钮文案据此切换到「首页」
 const detailReturn = computed(() => (router.options.history.state.back ? 'list' : 'home') as string)
 
-const item = computed(() => (ITEMS[cat.value] || [])[idx.value] || ({} as any))
+// 下标即 ITEMS 栏目数组位置，越界时回退空对象避免模板取值报错
+const item = computed<DetailItem>(() => (ITEMS[cat.value] || [])[idx.value] || ({} as unknown as DetailItem))
+// 原型阶段附件清单按栏目固定，不随单条成果变化
 const attachments = computed<{ n: string; m: string; remark: string }[]>(() => {
   let list: { n: string; m: string }[]
   if (cat.value === 'tuzhi') list = [
@@ -139,18 +163,25 @@ const attachments = computed<{ n: string; m: string; remark: string }[]>(() => {
   ]
   return list.map(f => ({ ...f, remark: '' }))
 })
+// 收藏态与「我的收藏」共用内容仓库中的同一份数据
 const isFav = computed(() => content.isFav(cat.value, idx.value))
+// ---- /计算属性 ----
+
+// ---- 交互方法 ----
 function toggleFav() { content.toggleFav(cat.value, idx.value) }
 function goBack() { router.back() }
+// ---- /交互方法 ----
 </script>
 
 <style scoped lang="scss">
+/* ---- 页面骨架 ---- */
 .detail-view { max-width: none; margin: 0 auto; padding: 12px var(--gutter-pc) 36px; }
 .back-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--brand-deep);
   margin-bottom: 10px; padding: 4px 0; background: none; border: none; cursor: pointer; }
 .back-btn:hover { text-decoration: underline; }
 .rd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
 .rd-main { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; min-width: 0; }
+/* ---- 详情头部 ---- */
 .rd-head { padding: 16px 22px 14px; }
 .rd-title-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
 .rd-title-row h1 { flex: 1; min-width: 0; font-size: 24px; font-weight: 700; line-height: 1.3; margin: 0; }
@@ -179,6 +210,7 @@ function goBack() { router.back() }
 .rd-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 18px; }
 .rd-field { font-size: 11.5px; line-height: 1.5; color: var(--t2); min-width: 0; }
 .rd-field b { display: block; font-size: 10px; font-weight: 400; color: var(--t4); margin-bottom: 1px; }
+/* ---- 正文与侧栏 ---- */
 .rd-cover { position: relative; aspect-ratio: 16/8; overflow: hidden; background: #DCE8F7;
   border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
 .rd-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
@@ -217,9 +249,11 @@ function goBack() { router.back() }
 .rd-attach .fi-preview { display: inline-block; font-size: 10.5px; color: var(--brand-deep); margin-top: 3px; }
 .rd-attach .fi-preview:hover { text-decoration: underline; }
 .rd-note { padding-top: 8px; margin-top: 2px; border-top: 1px dashed var(--line); font-size: 10.5px; line-height: 1.55; color: var(--t4); }
+/* ---- 视频模式 ---- */
 .video-wrap { max-width: 1040px; margin: 0 auto; }
 .video-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .video-title-row h1 { margin: 0; font-size: 22px; line-height: 1.35; }
+/* ---- 响应式断点 ---- */
 @include tablet {
   .detail-view { padding-right: var(--gutter-tablet); padding-left: var(--gutter-tablet); }
   .rd-layout { grid-template-columns: minmax(0, 1fr); }

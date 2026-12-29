@@ -1,7 +1,14 @@
+<!--
+  Takedown.vue — 内容下架管理
+  职责：面向平台管理员展示已发布内容，支持标记待处理、下架、再上架与复制重报
+  依赖：KpiCards（指标卡）/ NDataTable（表格）/ NModal（弹窗）/ useContentStore（内容仓库）/ useMessage（轻提示）/ useRouter（路由）/ formatResourceCat（资源类型展示名）
+-->
 <template>
   <div class="mine-page">
+    <!-- ---- 页头 ---- -->
     <h1 class="mp-title">内容下架</h1>
     <KpiCards :items="kpis" />
+    <!-- ---- 筛选工具 ---- -->
     <div class="mp-panel">
       <div class="mp-tabs">
         <button v-for="t in tabs" :key="t" :class="{ on: tab === t }" @click="tab = t">{{ t }}</button>
@@ -17,9 +24,11 @@
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>重置
         </button>
       </div>
-      <n-data-table :columns="cols" :data="rows" :pagination="{ pageSize: 8 }" size="small" :row-key="(r: any) => r.id" />
+      <!-- ---- 内容列表 ---- -->
+      <n-data-table :columns="cols" :data="rows" :pagination="{ pageSize: 8 }" size="small" :row-key="(r: DownItem) => r.id" />
     </div>
 
+    <!-- ---- 待处理弹窗 ---- -->
     <n-modal v-model:show="pendingVisible" preset="card" style="width: min(520px, 92vw)" title="标记为待处理">
       <div class="pending-dialog">
         <p>{{ pendingTarget?.t }}</p>
@@ -40,11 +49,13 @@
 import { computed, ref, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { NDataTable, NModal, useMessage } from 'naive-ui'
+import type { DataTableColumns } from 'naive-ui'
 import { useContentStore } from '@/stores/content'
 import KpiCards from '@/components/KpiCards.vue'
 import type { DownItem } from '@/mock/data'
 import { formatResourceCat } from '@/mock/taxonomy'
 
+// ---- 状态 ----
 const router = useRouter()
 const msg = useMessage()
 const content = useContentStore()
@@ -52,6 +63,9 @@ const tab = ref('已发布内容')
 const tabs = ['已发布内容']
 const fState = ref('')
 const fKw = ref('')
+// ---- /状态 ----
+
+// ---- 计算属性 ----
 const kpis = computed(() => [
   { l: '已发布内容', v: content.down.filter(d => d.status === '已发布').length, c: 'blue', i: 'chart' },
   { l: '待处理', v: content.down.filter(d => d.status === '待处理').length, c: 'purple', i: 'chart' },
@@ -60,7 +74,10 @@ const kpis = computed(() => [
 const rows = computed(() => content.down.filter(d =>
   (!fState.value || d.status === fState.value) &&
   (!fKw.value || (d.t + d.id).includes(fKw.value))))
-const cols = [
+// ---- /计算属性 ----
+
+// ---- 表格列 ----
+const cols: DataTableColumns<DownItem> = [
   { title: '成果名称', key: 't', minWidth: 200, render: (r: DownItem) => h('div', [
       h('b', r.t),
       h('div', { class: 'sub' }, r.id + ' · ' + formatResourceCat(r.cat, r.projectCat)),
@@ -72,6 +89,10 @@ const cols = [
   { title: '状态', key: 'status', width: 90, render: (r: DownItem) => h('span', { class: 'wk-tag ' + statusCls(r.status) }, r.status) },
   { title: '操作', key: 'op', width: 245, render: (r: DownItem) => h('div', { class: 'ops' }, actions(r)) }
 ]
+// ---- /表格列 ----
+
+// ---- 状态操作 ----
+// 可执行动作由发布状态机决定：已发布可标记待处理或下架，已下架可再上架或复制，未通过仅可复制重报
 function actions(r: DownItem) {
   if (r.status === '已发布') return [
     h('a', { class: 'op', onClick: () => openPending(r) }, '标记待处理'),
@@ -110,6 +131,7 @@ function doDown(r: DownItem) {
 }
 function republish(r: DownItem) {
   r.status = '已发布'
+  // 再上架走管理员直通，不重新进入审核队列，原下架原因作为留痕保留
   content.appendFlow(r.id, '再上架', '管理员确认后直接恢复发布，无需重新审核')
   content.addLog('再上架', r.t, '已下架成果直接再上架，原下架原因保留')
   const report = content.reports.find(x => x.id === r.id)
@@ -119,6 +141,9 @@ function republish(r: DownItem) {
   }
   msg.success('已再上架，无需重新审核')
 }
+// ---- /状态操作 ----
+
+// ---- 待处理弹窗 ----
 const pendingVisible = ref(false)
 const pendingTarget = ref<DownItem | null>(null)
 const pendingReason = ref('')
@@ -140,10 +165,13 @@ function confirmPending() {
   pendingVisible.value = false
   msg.success('已标记待处理，并同步到报送人的“我的报送”')
 }
+// ---- /待处理弹窗 ----
 </script>
 
 <style scoped>
+/* ---- 状态与修饰 ---- */
 .pending-reason { color: #A86400; }
+/* ---- 待处理弹窗 ---- */
 .pending-dialog p { margin: 0 0 14px; font-weight: 600; }
 .pending-dialog label { display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: var(--t2); }
 .pending-dialog label b { color: var(--danger-text); }

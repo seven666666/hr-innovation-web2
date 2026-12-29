@@ -1,8 +1,10 @@
+/* _breakpoints.scss — 响应式断点变量与混入：统一以 max-width 判断上限宽度 */
+/* ---- 断点变量 ---- */
 $bp-small: 390px;
 $bp-phone: 767px;
 $bp-tablet: 1023px;
 $bp-compact: 1180px;
-
+/* ---- 断点混入 ---- */
 @mixin small {
   @media (max-width: $bp-small) { @content; }
 }

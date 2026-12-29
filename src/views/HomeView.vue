@@ -1,6 +1,11 @@
+<!--
+  HomeView.vue — 首页
+  职责：汇总总体申报、获奖、收藏与浏览量指标，并按推荐/最新/获奖/热门四个维度展示成果、跳转详情
+  依赖：useUserStore（用户仓库）/ useContentStore（内容仓库）/ CATS（栏目字典）/ ITEMS（成果数据）/ CoverImage（封面示意图）
+-->
 <template>
   <div class="home-view">
-    <!-- ===== PC hero（原型结构：照片层 + 渐变遮罩） ===== -->
+    <!-- ---- PC 页头 ---- -->
     <div class="home-hero">
       <div class="hh-photo" :style="{ backgroundImage: `url(${heroMine})` }"></div>
       <div class="hh-inner">
@@ -28,7 +33,7 @@
       </div>
     </div>
 
-    <!-- ===== 移动端 hero（原型：渐变 + 插画） ===== -->
+    <!-- ---- 移动端页头 ---- -->
     <div class="mh-hero" :style="{ backgroundImage: `linear-gradient(155deg, rgba(3,74,152,.94) 0%, rgba(0,102,204,.80) 44%, rgba(0,113,227,.52) 100%), url(${heroMine})` }">
       <div class="mh-slogan">匠心赋能 · 智创未来</div>
       <svg class="mh-hero-art" viewBox="0 0 375 168" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -60,7 +65,7 @@
       </div>
     </div>
 
-    <!-- ===== 移动端内容区（原型 m-home） ===== -->
+    <!-- ---- 移动端内容 ---- -->
     <div class="m-home">
       <div class="mh-sec-head"><h2>为你推荐</h2><button class="mh-more" type="button" @click="goSearch('','all','views-desc')">更多<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button></div>
       <div class="mh-list">
@@ -104,7 +109,7 @@
       </section>
     </div>
 
-    <!-- ===== 内容区（原型结构） ===== -->
+    <!-- ---- 内容区 ---- -->
     <div class="rd-home">
       <div class="home-grid">
         <div class="home-main">
@@ -175,10 +180,14 @@ import { CATS, ITEMS } from '@/mock/contents'
 import CoverImage from '@/components/CoverImage.vue'
 import heroMine from '@/assets/hero-mine.jpg'
 
+// ---- 数据来源 ----
 const router = useRouter()
 const user = useUserStore()
 const content = useContentStore()
+// ---- /数据来源 ----
 
+// ---- 计算属性 ----
+// 拍平时记录「栏目 + 下标」，详情页按这两者定位条目，故下标的来源是栏目数组本身
 const all = computed(() => Object.entries(ITEMS).flatMap(([cat, list]) =>
   list.map((item, idx) => ({ ...item, cat, idx }))))
 const awardCount = computed(() => all.value.filter(x => x.tag === '已获奖').length)
@@ -190,15 +199,19 @@ const recs = computed(() => located(all.value.slice().sort((a, b) => (b.views ||
 const latest = computed(() => located(all.value.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)))
 const awards = computed(() => located(all.value.filter(x => x.tag === '已获奖').slice(0, 5)))
 const hot = computed(() => located(all.value.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5)))
+// ---- /计算属性 ----
+
+// ---- 交互方法 ----
 function greeting() { const h = new Date().getHours(); return h < 12 ? '早上好' : h < 18 ? '下午好' : '晚上好' }
 function today() { const d = new Date(); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日` }
 function go(p: string) { router.push(p) }
 function goSearch(kw = '', cat = '', sort = 'date-desc') { router.push({ path: '/search', query: { kw, cat, sort } }) }
 function goDetail(cat: string, idx: number) { router.push(`/detail/${cat}/${idx}`) }
+// ---- /交互方法 ----
 </script>
 
 <style scoped lang="scss">
-/* ===== PC hero ===== */
+/* ---- PC 页头 ---- */
 .home-hero { position: relative; overflow: hidden; color: #fff; margin: 0 0 16px; box-shadow: var(--shadow-md); padding: 20px 0; }
 .hh-photo { position: absolute; inset: 0; background: center right/cover no-repeat; }
 .hh-photo::after { content: ''; position: absolute; inset: 0;
@@ -214,11 +227,11 @@ function goDetail(cat: string, idx: number) { router.push(`/detail/${cat}/${idx}
 .hstat b { font-size: 22px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .hstat-ico { width: 36px; height: 36px; border-radius: 9px; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
-/* ===== 移动端 hero ===== */
+/* ---- 移动端基线 ---- */
 .mh-hero, .mh-sheet { display: none; }
 .m-home { display: none; }
 
-/* ===== 内容区 ===== */
+/* ---- 内容区 ---- */
 .rd-home { max-width: none; margin: 0 auto; padding: 18px var(--gutter-pc) 40px; }
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .home-sec { background: #fff; border: 1px solid #E3EAF3; border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; }
@@ -259,6 +272,7 @@ function goDetail(cat: string, idx: number) { router.push(`/detail/${cat}/${idx}
 .hot-meta { font-size: 11px; color: var(--t4); }
 .hot-views { font-size: 11px; color: var(--t2); flex-shrink: 0; }
 
+/* ---- 平板断点 ---- */
 @include tablet {
   .hh-inner { padding-right: var(--gutter-tablet); padding-left: var(--gutter-tablet); }
   .rd-home { padding: 16px var(--gutter-tablet); }
@@ -267,7 +281,7 @@ function goDetail(cat: string, idx: number) { router.push(`/detail/${cat}/${idx}
   .home-side .home-sec { margin-bottom: 0; }
 }
 
-/* ===== 移动端 ===== */
+/* ---- 移动端断点 ---- */
 @include phone {
   .home-hero { display: none; }
   .mh-hero { display: block; position: relative; overflow: hidden; height: 168px; padding: 20px 18px 46px; color: #fff;

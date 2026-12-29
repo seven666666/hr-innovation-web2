@@ -1,4 +1,14 @@
+/**
+ * stats.ts — 报送统计组织层级初始数据
+ * 职责：提供片区 / 矿 / 队组三级汇总的报送数（rep）与发布数（pub），作为统计页初始快照；不做实时计算
+ */
+
+// ---- 类型定义 ----
 export interface StatNode { name: string; rep?: number; pub?: number; children?: StatNode[] }
+// ---- /类型定义 ----
+
+// ---- 统计树 ----
+// ORG_STAT_HIER 为原型统计初始数据，上级节点的 rep/pub 已按原型口径预置汇总值，不随子节点动态回算
 export const ORG_STAT_HIER: StatNode = {name:'华荣公司',children:[
   {name:'攀枝花片区',rep:58,pub:50,children:[
     {name:'大宝顶煤矿',rep:32,pub:27,children:[
@@ -27,3 +37,4 @@ export const ORG_STAT_HIER: StatNode = {name:'华荣公司',children:[
     ]}
   ]}
 ]}
+// ---- /统计树 ----

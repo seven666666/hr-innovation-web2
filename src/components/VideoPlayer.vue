@@ -1,4 +1,10 @@
+<!--
+  VideoPlayer.vue — 视频成果播放器
+  职责：以原型模拟方式演示播放进度、倍速、清晰度与全屏，并联动展示设备信息与配套资料；无真实视频源
+  依赖：ContentItem（展示条目类型）；对外 props：item（视频条目）；对外 emits：无
+-->
 <template>
+  <!-- ---- 播放与资料 ---- -->
   <div class="video-player">
     <div ref="stageRef" class="vp-stage" :class="{ playing }" @click="togglePlay">
       <button type="button" class="vp-big-play" :title="playing ? '暂停' : '播放'">
@@ -39,6 +45,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { ContentItem } from '@/mock/contents'
 
+// ---- 播放状态 ----
 const props = defineProps({ item: { type: Object as () => ContentItem, required: true } })
 const stageRef = ref<HTMLElement>()
 const playing = ref(false)
@@ -56,6 +63,10 @@ const related = [
   { name: '关键配合尺寸与备件清单.pdf', remark: '备件清单' },
   { name: '常见故障处理要点卡片.jpg', remark: '故障要点' }
 ]
+// ---- /播放状态 ----
+
+// ---- 进度存取 ----
+/** 秒数转 mm:ss，超过 1 小时才补出小时位，避免列表里出现 00:08:00 这类冗余前缀 */
 function formatTime(value: number) {
   const total = Math.max(0, Math.floor(value || 0))
   const h = Math.floor(total / 3600)
@@ -63,6 +74,7 @@ function formatTime(value: number) {
   const s = total % 60
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
+// 存档可能来自时长更短的旧条目，越界时归零，防止进度条初始就顶到末尾
 function readProgress() {
   const saved = Number(localStorage.getItem(progressKey.value) || 0)
   current.value = saved >= 0 && saved < duration.value ? saved : 0
@@ -70,6 +82,9 @@ function readProgress() {
 function saveProgress() {
   localStorage.setItem(progressKey.value, String(Math.floor(current.value)))
 }
+// ---- /进度存取 ----
+
+// ---- 播放控制 ----
 function stopTimer() {
   if (timer) window.clearInterval(timer)
   timer = undefined
@@ -92,12 +107,15 @@ async function toggleFullscreen() {
   if (document.fullscreenElement) await document.exitFullscreen()
   else await stageRef.value?.requestFullscreen?.()
 }
+// 切换条目时先落盘上一条进度再读新条目存档，否则会串档
 watch(() => props.item.t, () => { pause(); readProgress() })
 onMounted(readProgress)
 onBeforeUnmount(() => { pause(); stopTimer() })
+// ---- /播放控制 ----
 </script>
 
 <style scoped lang="scss">
+/* ---- 播放区域 ---- */
 .video-player { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl); overflow: hidden; }
 .vp-stage { position: relative; aspect-ratio: 16/9; background: linear-gradient(135deg, #0F172A, #1E293B); color: #CBD5E1;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
@@ -113,6 +131,7 @@ onBeforeUnmount(() => { pause(); stopTimer() })
 .vp-time { font-size: 11px; color: #E2E8F0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vp-range { flex: 1; min-width: 60px; accent-color: var(--brand); cursor: pointer; }
 .vp-select { height: 25px; border: 1px solid rgba(255,255,255,.25); border-radius: 5px; background: rgba(15,23,42,.8); color: #fff; font-size: 11px; }
+/* ---- 信息与资料 ---- */
 .vp-meta { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; padding: 12px 14px; }
 .vm-item { background: var(--subtle); border-radius: var(--r-sm); padding: 8px 10px; }
 .vm-item div { font-size: 11px; color: var(--t3); margin-bottom: 3px; }

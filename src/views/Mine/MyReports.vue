@@ -1,7 +1,14 @@
+<!--
+  MyReports.vue — 我的报送列表
+  职责：展示本人报送成果，提供详情/复制/撤回及状态置灰说明
+  依赖：KpiCards（指标卡）/ NDataTable（表格）/ useContentStore（内容仓库）/ useMessage（轻提示）/ useDialog（确认框）/ useRouter（路由）/ formatResourceCat（资源类型展示名）
+-->
 <template>
   <div class="mine-page">
+    <!-- ---- 页头 ---- -->
     <h1 class="mp-title">我的报送</h1>
     <KpiCards :items="kpis" />
+    <!-- ---- 筛选工具 ---- -->
     <div class="mp-panel">
       <div class="mp-tabs">
         <button v-for="t in tabs" :key="t" :class="{ on: tab === t }" @click="tab = t">{{ t }}</button>
@@ -18,7 +25,8 @@
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>重置
         </button>
       </div>
-      <n-data-table :columns="cols" :data="rows" :pagination="{ pageSize: 8 }" size="small" :row-key="r => r.id" />
+      <!-- ---- 报送列表 ---- -->
+      <n-data-table :columns="cols" :data="rows" :pagination="{ pageSize: 8 }" size="small" :row-key="(r: ReportItem) => r.id" />
     </div>
   </div>
 </template>
@@ -27,11 +35,13 @@
 import { computed, ref, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { NDataTable, NTooltip, useDialog, useMessage } from 'naive-ui'
+import type { DataTableColumns } from 'naive-ui'
 import { useContentStore } from '@/stores/content'
 import KpiCards from '@/components/KpiCards.vue'
 import type { ReportItem } from '@/mock/data'
 import { formatResourceCat } from '@/mock/taxonomy'
 
+// ---- 状态 ----
 const router = useRouter()
 const msg = useMessage()
 const dialog = useDialog()
@@ -41,6 +51,9 @@ const tabs = ['报送记录']
 const fState = ref('')
 const fKw = ref('')
 const states = ['待处理', '提交中', '待审核', '已发布', '未通过', '异常', '已下架', '已撤回']
+// ---- /状态 ----
+
+// ---- 计算属性 ----
 const kpis = computed(() => [
   { l: '累计报送', v: content.reports.length, c: 'blue', i: 'chart' },
   { l: '待审核', v: content.reports.filter(r => r.status === '待审核').length, c: 'orange', i: 'clock' },
@@ -50,7 +63,10 @@ const kpis = computed(() => [
 const rows = computed(() => content.reports.filter(r =>
   (!fState.value || r.status === fState.value) &&
   (!fKw.value || (r.t + r.id).includes(fKw.value))))
-const cols = [
+// ---- /计算属性 ----
+
+// ---- 表格列 ----
+const cols: DataTableColumns<ReportItem> = [
   { title: '成果名称', key: 't', minWidth: 220, render: (r: ReportItem) => h('div', [
       h('b', r.t),
       h('div', { class: 'sub' }, r.id + ' · ' + formatResourceCat(r.cat, r.projectCat)),
@@ -77,6 +93,10 @@ function renderAction(label: string, enabled: boolean, disabledReason: string, o
   }
   return h('a', { class: cls, onClick }, label)
 }
+// ---- /表格列 ----
+
+// ---- 状态判定 ----
+// 复制重报只在审核终结且允许返工的状态开放：异常、未通过、已下架可复制成新记录重新报送
 function canCopy(r: ReportItem) {
   return ['异常', '未通过', '已下架'].includes(r.status)
 }
@@ -109,6 +129,9 @@ function statusCls(s: string) {
   if (s === '已撤回') return 'n'
   return 'b'
 }
+// ---- /状态判定 ----
+
+// ---- 页面交互 ----
 function apply() {}
 function reset() { fState.value = ''; fKw.value = '' }
 function openDetail(r: ReportItem) {
@@ -126,6 +149,7 @@ function confirmWithdraw(r: ReportItem) {
     onPositiveClick: () => withdraw(r)
   })
 }
+/** 撤回：把待审核成果回退到待处理，同步撤销审核待办并写入流转与日志留痕 */
 function withdraw(r: ReportItem) {
   const reason = '报送人已撤回审核，可修改后重新提交'
   r.status = '待处理'
@@ -147,9 +171,11 @@ function withdraw(r: ReportItem) {
   })
   msg.success('已撤回并转为待处理')
 }
+// ---- /页面交互 ----
 </script>
 
 <style scoped>
+/* ---- 状态与修饰 ---- */
 .pending-reason { color: #A86400; }
 </style>
 

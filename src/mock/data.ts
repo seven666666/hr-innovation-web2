@@ -1,3 +1,9 @@
+/**
+ * data.ts — 我的空间后台初始数据
+ * 职责：提供报送、待审、已审、下架、日志、用户、收藏、推荐与字典的初始快照，作为 useContentStore（内容仓库）与 useDictStore（字典仓库）的种子数据；不承载业务规则
+ */
+
+// ---- 类型定义 ----
 export type AttachmentStatus = 'uploading' | 'transcoding' | 'done' | 'error'
 export interface ReportAttachment {
   name: string
@@ -45,9 +51,15 @@ export interface UserItem {
 export interface FavItem { cat: string; idx: number; date: string }
 export interface RecItem { t: string; cat: string; projectCat?: string; unit: string }
 export interface DictType { n: string; a: string; v: string }
+// ---- /类型定义 ----
 
+// ---- 类型转出 ----
+// 由 taxonomy 统一提供可报送资源类型，此处转出便于使用方只依赖 data 模块
 export { REPORT_TYPES } from './taxonomy'
+// ---- /类型转出 ----
 
+// ---- 初始数据 ----
+// WK_DATA 各分组均为原型初始快照，条目结构高度同质，字段含义见上方类型定义，仅允许通过对应 store 修改
 export const WK_DATA = {
   reports:[
     {id:'CG-2026-0186',t:'皮带机跑偏自动纠偏装置',cat:'小改小革',prof:'掘进',path:'全部专业 / 生产技术 / 掘进',unit:'掘进二队',person:'张矿生',date:'2026-09-12',status:'待审核',audit:'—',reason:''},
@@ -128,3 +140,4 @@ export const WK_DATA = {
   devices:['主通风机','提升机','高压开关柜','矿用防爆开关'],
   faults:['异常振动','制动间隙异常','保护定值失效','触头烧蚀']
 }
+// ---- /初始数据 ----

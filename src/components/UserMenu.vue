@@ -1,10 +1,17 @@
+<!--
+  UserMenu.vue — 页头用户菜单
+  职责：展示当前用户与其所属部门，按业务办理 / 个人中心 / 管理与监督 / 系统管理分组收拢入口
+  依赖：useUserStore（用户仓库）/ useMessage（全局提示）/ useRouter（路由）；对外 props：无；对外 emits：无
+-->
 <template>
+  <!-- ---- 触发按钮 ---- -->
   <div class="um-wrap">
     <button class="um-trigger" @click="open = !open">
       <span class="um-avatar">{{ user.name[0] }}</span>
       <span class="um-info"><b class="um-name">{{ user.name }}</b><span class="um-dept">机电运输部 · 浏览用户</span></span>
       <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
     </button>
+    <!-- ---- 下拉菜单 ---- -->
     <div v-if="open" class="um-menu" @click.stop>
       <div class="um-head">
         <div class="avatar">{{ user.name[0] }}</div>
@@ -40,21 +47,31 @@ import { useRouter } from 'vue-router'
 import { useMessage } from 'naive-ui'
 import { useUserStore } from '@/stores/user'
 
+// ---- 数据来源 ----
 const router = useRouter()
 const msg = useMessage()
 const user = useUserStore()
+// ---- /数据来源 ----
+
+// ---- 菜单操作 ----
 const open = ref(false)
 function go(p: string) { open.value = false; router.push(p) }
 function logout() { open.value = false; msg.success('退出登录：跳转智慧川煤官网（地址待配置）') }
+// ---- /菜单操作 ----
+
+// ---- 外部点击 ----
+// 点击落在 .um-wrap 之外才收起，菜单内部点击不再冒泡到 document 判定
 function onDocClick(e: MouseEvent) {
   const el = (e.target as HTMLElement).closest('.um-wrap')
   if (!el) open.value = false
 }
 onMounted(() => document.addEventListener('click', onDocClick))
 onUnmounted(() => document.removeEventListener('click', onDocClick))
+// ---- /外部点击 ----
 </script>
 
 <style scoped lang="scss">
+/* ---- 触发器与菜单 ---- */
 .um-wrap { position: relative; flex-shrink: 0; }
 .um-trigger { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border: none; background: none; cursor: pointer; border-radius: 8px; transition: .15s; }
 .um-trigger:hover { background: var(--subtle); }

@@ -1,5 +1,11 @@
+<!--
+  ReportForm.vue — 成果填报与详情
+  职责：承载成果新增、待处理修改、复制重报与只读详情，含资源类型联动、审核分派预览与附件上传
+  依赖：OrgTreeSelect（组织选择器）/ NModal（弹窗）/ NSelect（下拉）/ NRadioGroup（单选组）/ NTooltip（提示）/ useContentStore（内容仓库）/ useAuditStore（审核配置仓库）/ useMessage（轻提示）/ profTreeForCat（专业树）/ ORG_INDEX（组织编码索引）/ taxonomy（资源类型与项目类别字典）
+-->
 <template>
   <div class="mine-page report-form" :class="{ 'is-readonly': readonly }">
+    <!-- ---- 页头与提示 ---- -->
     <div class="rf-head">
       <button class="rf-back" @click="$router.push('/mine/reports')">‹ 返回</button>
       <h1>{{ pageTitle }}</h1>
@@ -16,6 +22,7 @@
       <button class="btn-ghost" @click="msg.success('视频录制规范已开始下载（原型演示）')">视频录制要求下载</button>
     </div>
     <fieldset :disabled="readonly" class="rf-fieldset">
+      <!-- ---- 基本信息 ---- -->
       <div class="rf-card">
         <h2>基本信息</h2>
         <div class="rf-grid">
@@ -61,6 +68,7 @@
         </div>
       </div>
 
+      <!-- ---- 视频字段 ---- -->
       <div v-if="isVideo" class="rf-card video-fields">
         <h2>视频补充信息</h2>
         <div class="rf-grid">
@@ -89,6 +97,7 @@
         </div>
       </div>
 
+      <!-- ---- 附件与声明 ---- -->
       <div class="rf-card">
         <h2>{{ isVideo ? '配套资料（选填）' : '附件' }}</h2>
         <p class="rf-hint">支持常用文档、PDF、表格、图片，单文件最大 100 MB；备注选填，请标明文件用途。</p>
@@ -109,6 +118,7 @@
         <label class="rf-declare"><input type="checkbox" v-model="form.agree" /> 已确认成果真实性、技术可靠性由报送单位负责</label>
       </div>
     </fieldset>
+    <!-- ---- 操作与提交 ---- -->
     <input ref="videoInput" type="file" accept="video/mp4,video/webm" class="file-input" @change="onFileChange($event, true)" />
     <input ref="docInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png" multiple class="file-input" @change="onFileChange($event, false)" />
     <div class="rf-foot">
@@ -119,6 +129,7 @@
       </template>
     </div>
 
+    <!-- ---- 提交确认 ---- -->
     <n-modal v-model:show="submitVisible" preset="card" style="width: min(540px, 92vw)" title="确认提交审核">
       <div class="submit-confirm">
         <p>请确认成果信息及附件已完善，提交后将进入审核流程。</p>
@@ -149,11 +160,18 @@ import type { ReportAttachment, ReportItem } from '@/mock/data'
 import { PROJECT_CATEGORIES, REPORT_TYPES, catKeyForResource, inferProjectCat, normalizeResourceType } from '@/mock/taxonomy'
 import { ORG_INDEX } from '@/mock/orgs'
 import { profTreeForCat, type ProfNode } from '@/mock/proftree'
-import { nowText, useContentStore } from '@/stores/content'
+import { useContentStore } from '@/stores/content'
 import { useAuditStore } from '@/stores/audit'
 
+// ---- 类型与常量 ----
+/** 专业下拉选项：value 取专业节点 id，label 按层级用全角空格缩进 */
+type ProfOption = { label: string; value: string }
 const VIDEO_CAT = '维修技术（维修讲解视频）'
+// 单文件上限与填报说明一致，视频与普通附件统一按 100 MB 校验
 const MAX_SIZE = 100 * 1024 * 1024
+// ---- /类型与常量 ----
+
+// ---- 状态 ----
 const msg = useMessage()
 const submitVisible = ref(false)
 const route = useRoute()
@@ -165,8 +183,12 @@ const docInput = ref<HTMLInputElement>()
 const typeOpts = REPORT_TYPES.map(t => ({ label: t, value: t }))
 const projectOpts = PROJECT_CATEGORIES.map(t => ({ label: t, value: t }))
 
+// ---- /状态 ----
+
+// ---- 专业选项 ----
+/** 把专业树摊平成下拉选项，同时产出「专业名称 → 节点 id」与「节点 id → 完整路径」两张索引 */
 function flattenProfs(ns: ProfNode[]) {
-  const opts: any[] = []
+  const opts: ProfOption[] = []
   const labelIds = new Map<string, string>()
   const paths = new Map<string, string>()
   ;(function flat(nodes: ProfNode[], d = 0, parents: string[] = []) {
@@ -180,7 +202,10 @@ function flattenProfs(ns: ProfNode[]) {
   })(ns)
   return { opts, labelIds, paths }
 }
+// ---- /专业选项 ----
 
+// ---- 表单初值 ----
+// 复制来源：优先取报送记录，下架/已下架记录按同名成果补全正文后作为副本初值
 const copyData = computed<ReportItem | null>(() => {
   const id = String(route.query.copy || '')
   if (!id) return null
@@ -195,12 +220,14 @@ const editing = computed(() => {
   const id = String(route.query.id || '')
   return id ? content.reports.find(r => r.id === id) || null : null
 })
+// 只有「待处理」可编辑；提交中/待审核/已发布等状态仅可查看，表单整体置灰
 const readonly = computed(() => !!editing.value && editing.value.status !== '待处理')
 const source = copyData.value || editing.value
 const isCopy = computed(() => !!route.query.copy)
 const sourceCat = normalizeResourceType(source?.cat || '')
 const sourceProjectCat = inferProjectCat(source?.cat || '', source?.projectCat)
 const initialProf = flattenProfs(profTreeForCat(catKeyForResource(sourceCat)))
+// 旧数据只存单位名称或简称，按名称反查组织编码，避免报送单位下拉空选
 const matchedOrg = source?.org ? null : Object.values(ORG_INDEX).find(n => n.name === source?.unit || n.abbr === source?.unit)
 const form = reactive({
   name: source?.t || '',
@@ -233,6 +260,9 @@ const form = reactive({
     previewable: a.previewable ?? true
   })) as ReportAttachment[] || []
 })
+// ---- /表单初值 ----
+
+// ---- 计算属性 ----
 const isVideo = computed(() => form.cat === VIDEO_CAT)
 const videoAttachments = computed(() => form.attach.filter(a => a.video))
 const supportAttachments = computed(() => form.attach.filter(a => !a.video))
@@ -252,10 +282,14 @@ const profFlat = computed(() => flattenProfs(activeProfTree.value))
 const profOpts = computed(() => profFlat.value.opts)
 const subProfOpts = computed(() => profOpts.value.map(o => ({ ...o, disabled: o.value === form.mainProf })))
 const isMultiProf = computed(() => form.subProfs.length > 0)
+// 审核分派规则：选了副专业即按多专业统一分派至技术中心；否则由主专业节点向上找最近独立审核节点并继承其审核人
 const assignment = computed(() => isMultiProf.value
   ? auditConfig.multiProfAssignment()
   : auditConfig.resolveAssignment(form.mainProf, activeProfTree.value))
+// ---- /计算属性 ----
 
+// ---- 监听与提交 ----
+// 资源类型切换后清空不适用字段：项目类别只属于技术创新，视频补充信息只属于维修讲解视频
 watch(() => form.cat, cat => {
   if (cat !== '技术创新') form.projectCat = ''
   if (cat !== VIDEO_CAT) {
@@ -263,10 +297,12 @@ watch(() => form.cat, cat => {
     form.attach = form.attach.filter(a => !a.video)
   }
 })
+// 专业树随资源类型重建，原有专业节点已失效，必须清空重选
 watch(activeProfTree, () => {
   form.mainProf = ''
   form.subProfs = []
 })
+// 副专业不得与主专业重复，主专业变更后从已选副专业中剔除
 watch(() => form.mainProf, mainProf => {
   form.subProfs = form.subProfs.filter(id => id !== mainProf)
 })
@@ -295,6 +331,7 @@ function onFileChange(event: Event, videoOnly: boolean) {
   const files = Array.from(input.files || [])
   input.value = ''
   if (!files.length) return
+  // 一条成果只挂一个讲解视频，视频区多选直接拦截
   if (videoOnly && files.length > 1) {
     msg.warning('每条成果只能上传一个视频文件')
     return
@@ -305,14 +342,17 @@ function onFileChange(event: Event, videoOnly: boolean) {
       msg.warning('视频文件请在“视频文件”区域单独上传')
       return
     }
+    // 视频与普通附件统一按 100 MB 上限拦截，超限文件不进入附件列表
     if (file.size > MAX_SIZE) {
       msg.warning(`“${file.name}”超过 100 MB，未添加`)
       return
     }
+    // 视频区仅接受 MP4 / WebM，转码链路只处理这两种容器
     if (videoOnly && !/\.(mp4|webm)$/i.test(file.name)) {
       msg.warning('视频文件仅支持 MP4 或 WebM 格式')
       return
     }
+    // 普通附件走可在线预览的格式白名单
     if (!videoOnly && !previewable(file.name)) {
       msg.warning(`“${file.name}”格式不支持`)
       return
@@ -335,6 +375,7 @@ function onFileChange(event: Event, videoOnly: boolean) {
 }
 function newId() {
   const now = new Date()
+  // 报送编号按当年最大流水号顺延，避免与既有成果冲突
   const maxNo = content.reports.reduce((max, r) => Math.max(max, Number(r.id.split('-').pop()) || 0), 0)
   return `CG-${now.getFullYear()}-${String(maxNo + 1).padStart(4, '0')}`
 }
@@ -367,6 +408,7 @@ function buildReport(id: string, date: string, status: string): ReportItem {
     attach: form.attach.map(a => ({ ...a }))
   }
 }
+/** 落库：草稿写回待处理、提交写回待审核，两种状态的审核队列与下架记录同步方式不同 */
 function persist(status: '待处理' | '待审核') {
   const today = new Date().toISOString().slice(0, 10)
   const id = editing.value?.id || newId()
@@ -400,11 +442,13 @@ function saveDraft() {
   router.push('/mine/reports')
 }
 function submit() {
+  // 基础必填按资源类型分别校验：项目类别只对技术创新必填
   if (!form.name) return msg.warning('请填写成果名称')
   if (!form.cat) return msg.warning('请选择资源类型')
   if (form.cat === '技术创新' && !form.projectCat) return msg.warning('请选择项目类别')
   if (!form.mainProf) return msg.warning('请选择主专业')
   if (!form.org) return msg.warning('请选择报送单位')
+  // 维修讲解视频类成果必须补齐视频时长、讲解人、设备信息与视频文件，缺项不允许提交
   if (isVideo.value) {
     if (!form.videoDuration) return msg.warning('请填写视频时长')
     if (!form.speaker) return msg.warning('请填写讲解人姓名、单位和岗位')
@@ -413,6 +457,7 @@ function submit() {
     if (!videoAttachments.value.length) return msg.warning('请上传视频文件')
   }
   if (!form.attach.length) return msg.warning('请至少上传一个成果附件')
+  // 附件状态机未落到 done 的工作（上传中/转码中/失败）一律拦住，避免审核侧看到不可预览的附件
   if (form.attach.some(a => ['uploading', 'transcoding'].includes(a.status || ''))) return msg.warning('附件仍在上传或转码，请完成后再提交')
   if (form.attach.some(a => a.status === 'error')) return msg.warning('存在转码失败的附件，不能提交审核')
   if (!form.agree) return msg.warning('请勾选责任声明')
@@ -428,9 +473,11 @@ function confirmSubmit() {
   else msg.success(`已提交至${report.auditDept}，由${report.auditReviewers?.join('、') || '部室审核人'}处理`)
   router.push('/mine/reports')
 }
+// ---- /监听与提交 ----
 </script>
 
 <style scoped lang="scss">
+/* ---- 页头与提示 ---- */
 .rf-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .rf-head h1 { font-size: 20px; }
 .rf-sub { font-size: 12px; color: var(--t3); }
@@ -441,6 +488,7 @@ function confirmSubmit() {
 .rf-pending span { color: var(--t3); }
 .rf-readonly-tip { background: var(--subtle); border: 1px solid var(--line2); color: var(--t3); }
 .btn-ghost { padding: 4px 12px; font-size: 11.5px; border: 1px solid #BBD8F7; border-radius: var(--r-sm); background: #fff; color: var(--brand-active); cursor: pointer; }
+/* ---- 表单网格 ---- */
 .rf-fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .rf-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; margin-bottom: 12px; }
 .rf-card h2 { font-size: 14px; margin-bottom: 10px; }
@@ -459,6 +507,7 @@ function confirmSubmit() {
 .rf-audit-route b { color: var(--brand-active); white-space: nowrap; }
 .rar-label { color: var(--t3); white-space: nowrap; }
 .rar-desc { color: var(--t2); }
+/* ---- 附件与上传 ---- */
 .rf-hint { font-size: 11px; color: var(--t4); margin-bottom: 8px; }
 .rf-attach { display: flex; flex-direction: column; gap: 7px; }
 .ra-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(180px, 1fr) 70px 34px; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line2); border-radius: var(--r-sm); font-size: 12px; }
@@ -470,6 +519,7 @@ function confirmSubmit() {
 .op.dan { color: var(--danger-text); cursor: pointer; }
 .upload-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .upload-box span { font-size: 11px; color: var(--t4); }
+/* ---- 页脚与只读态 ---- */
 .rf-declare { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--t2); }
 .rf-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 4px 0 20px; }
 .btn-primary, .btn-draft { padding: 9px 20px; border-radius: var(--r-md); font-size: 13px; cursor: pointer; }
@@ -481,6 +531,7 @@ function confirmSubmit() {
 .is-readonly .rf-grid, .is-readonly .rf-attach, .is-readonly .rf-declare { opacity: .68; }
 .is-readonly :deep(.n-select) { pointer-events: none; opacity: .7; }
 .is-readonly .rf-card h2, .is-readonly .rf-field label { color: var(--t3); }
+/* ---- 提交确认 ---- */
 .submit-confirm > p { margin-bottom: 12px; font-size: 13px; color: var(--t2); }
 .submit-confirm dl { margin: 0 0 10px; border-top: 1px solid var(--line2); }
 .submit-confirm dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line2); font-size: 12.5px; }
@@ -490,6 +541,7 @@ function confirmSubmit() {
 .submit-confirm-foot { display: flex; justify-content: flex-end; gap: 10px; }
 .submit-confirm-foot button { padding: 8px 18px; border-radius: var(--r-md); font-size: 13px; cursor: pointer; }
 .submit-confirm-foot .btn-default { border: 1px solid var(--line); background: #fff; color: var(--t2); }
+/* ---- 响应式 ---- */
 @include phone {
   .rf-grid { grid-template-columns: minmax(0, 1fr); }
   .rf-field.span4 { grid-column: span 1; }

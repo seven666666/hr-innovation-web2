@@ -1,11 +1,19 @@
+/**
+ * content.ts — 全站内容主数据仓库
+ * 职责：维护栏目条目、我的报送、审核、收藏、日志与流程留痕；不负责字典、组织与用户身份
+ */
 import { defineStore } from 'pinia'
 import { CATS, ITEMS } from '@/mock/contents'
 import { WK_DATA, type AuditDoneItem, type AuditItem, type DownItem, type FlowEntry, type ReportItem } from '@/mock/data'
 
+// ---- 时间工具 ----
+/** 生成与界面展示一致的本地时间文本，形如 2026-12-29 10:24:05，用于日志与流程留痕 */
 export function nowText() {
   return new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-')
 }
+// ---- /时间工具 ----
 
+// ---- Store 定义 ----
 export const useContentStore = defineStore('content', {
   state: () => ({
     cats: CATS,
@@ -28,6 +36,11 @@ export const useContentStore = defineStore('content', {
     addLog(act: string, obj: string, note: string, who = '李工', role = '平台管理员') {
       this.logs.unshift({ time: nowText(), who, role, act, obj, ip: '10.18.32.106', res: '成功', note })
     },
+    /**
+     * 确保下架条目在「我的报送」中存在对应记录
+     * 业务依据：被下架的内容不一定由当前用户报送，但需在个人报送列表呈现处理状态，
+     * 因此已存在则只更新状态与原因，不存在则按下架记录复制生成一条报送，避免重复插入
+     */
     ensureReport(down: DownItem, status = '待处理', reason = '') {
       const existing = this.reports.find(r => r.id === down.id)
       if (existing) {
@@ -65,3 +78,4 @@ export const useContentStore = defineStore('content', {
     }
   }
 })
+// ---- /Store 定义 ----

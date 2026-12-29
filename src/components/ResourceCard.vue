@@ -1,4 +1,11 @@
+<!--
+  ResourceCard.vue — 成果卡片
+  职责：以渐变封面 + 遮罩渲染单条成果，底部信息行对齐
+  依赖：CoverImage（线稿封面）/ ContentItem（展示条目类型）/ ITEMS（内容目录）/ useContentStore（内容仓库）
+  对外 props：item（成果条目）；对外 emits：open（打开详情）
+-->
 <template>
+  <!-- ---- 卡片主体 ---- -->
   <div class="card" :class="item.duration ? 'video-card' : ''" @click="$emit('open')">
     <div class="thumb">
       <CoverImage :type="item.type" :alt="item.t" />
@@ -41,9 +48,14 @@ import { ITEMS, type ContentItem } from '@/mock/contents'
 import CoverImage from '@/components/CoverImage.vue'
 import { useContentStore } from '@/stores/content'
 
+// ---- 数据来源 ----
 const props = defineProps({ item: { type: Object as () => ContentItem, required: true } })
 defineEmits(['open'])
 const content = useContentStore()
+// ---- /数据来源 ----
+
+// ---- 收藏定位 ----
+// 收藏仓库以「栏目 + 下标」为键，而卡片只拿到条目对象，故按引用或标题回查目录定位
 const location = computed(() => {
   for (const cat of Object.keys(ITEMS)) {
     const idx = ITEMS[cat].findIndex(x => x === props.item || x.t === props.item.t)
@@ -55,13 +67,18 @@ const isFav = computed(() => location.value ? content.isFav(location.value.cat, 
 function toggleFav() {
   if (location.value) content.toggleFav(location.value.cat, location.value.idx)
 }
+// ---- /收藏定位 ----
+
+// ---- 标签配色 ----
 const tagCls = computed(() => {
   const c = props.item.tagc
   return c === 'g' ? 'g' : c === 'o' ? 'o' : 'b'
 })
+// ---- /标签配色 ----
 </script>
 
 <style scoped lang="scss">
+/* ---- 卡片骨架 ---- */
 .card { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
   padding: 10px 14px 10px 11px; cursor: pointer; position: relative;
   transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
@@ -95,6 +112,7 @@ const tagCls = computed(() => {
 .v-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
 .v-tags span { font-size: 10px; line-height: 1.4; color: var(--brand-deep); background: var(--brand-bg);
   border: 1px solid #BAE0FF; border-radius: 4px; padding: 1px 6px; }
+/* ---- 响应式断点 ---- */
 @include phone {
   .card { gap: 9px; padding: 8px 9px; }
   .card .thumb { width: 84px; height: 64px; }

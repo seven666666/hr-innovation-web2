@@ -1,3 +1,9 @@
+/**
+ * proftree.ts — 专业树定义与栏目映射
+ * 职责：定义通用、维修、论坛三套专业树，并按栏目返回对应树；不持有筛选与展开状态
+ */
+
+// ---- 类型定义 ----
 export interface ProfNode {
   id: string
   label: string
@@ -6,6 +12,10 @@ export interface ProfNode {
   children?: ProfNode[]
 }
 
+// ---- /类型定义 ----
+
+// ---- 专业树 ----
+// 三套专业树均为原型初始数据，节点 id 与 mock/audit 的 WK_INDEP 键对应，count 为演示用数量，仅允许通过 useDictStore（字典仓库）读取
 export const PROF_TREE: ProfNode[] = [
   {id:'profession',label:'全部专业',icon:'group',count:49,children:[
     {id:'ytsf',label:'一通三防',icon:'group',count:24,children:[
@@ -55,9 +65,14 @@ export const PROF_TREES: Record<ProfTreeKey, ProfNode[]> = {
   forum: FORUM_PROF_TREE
 }
 
+// ---- /专业树 ----
+
+// ---- 树选择 ----
+/** 按栏目 key 返回对应专业树；行业简讯无专业维度，返回空数组 */
 export function profTreeForCat(cat: string): ProfNode[] {
   return cat === 'hangye' ? []
     : cat === 'weixiu' ? WEIXIU_PROF_TREE
     : cat === 'forum' ? FORUM_PROF_TREE
       : PROF_TREE
 }
+// ---- /树选择 ----

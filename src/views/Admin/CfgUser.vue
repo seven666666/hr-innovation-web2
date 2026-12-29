@@ -1,11 +1,18 @@
+<!--
+  CfgUser.vue — 用户与权限配置
+  职责：维护组织与用户、部门审核人、角色权限点与数据权限四类配置
+  依赖：MDM_ORG（组织主数据）/ PROF_TREE（专业树）/ useAuditStore（审核配置仓库）/ NDataTable（表格）
+-->
 <template>
   <div class="mine-page admin-page">
+    <!-- ---- 页头与页签 ---- -->
     <h1 class="mp-title">用户与权限</h1>
     <div class="mp-note">组织与人员来源于智慧川煤 MDM，平台不维护人员基础信息；平台角色、数据权限及审核人关系由平台管理员配置</div>
     <div class="mp-panel">
       <div class="mp-tabs">
         <button v-for="t in tabs" :key="t" :class="{ on: tab === t }" @click="tab = t">{{ t }}</button>
       </div>
+      <!-- ---- 组织与用户 ---- -->
       <template v-if="tab === '组织与用户'">
         <div class="org-split">
           <div class="org-tree">
@@ -34,6 +41,7 @@
           </div>
         </div>
       </template>
+      <!-- ---- 部门审核人配置 ---- -->
       <template v-else-if="tab === '部门审核人配置'">
         <div class="multi-audit-tip">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
@@ -94,6 +102,7 @@
           </div>
         </div>
       </template>
+      <!-- ---- 角色与权限点 ---- -->
       <template v-else-if="tab === '角色与权限点'">
         <div class="role-matrix">
           <div class="matrix-head">
@@ -127,6 +136,7 @@
           <p class="matrix-note">同一账号拥有多个角色时，功能权限取并集；数据可见范围在「数据权限」页签单独配置。</p>
         </div>
       </template>
+      <!-- ---- 数据权限 ---- -->
       <template v-else>
         <div class="tbl">
           <div class="tbl-row head"><div>角色 / 场景</div><div>数据可见范围</div></div>
@@ -140,28 +150,34 @@
 <script setup lang="ts">
 import { computed, ref, h } from 'vue'
 import { NDataTable, NSelect, useMessage } from 'naive-ui'
-import { MDM_ORG } from '@/mock/orgs'
-import { PROF_TREE } from '@/mock/proftree'
-import { WK_DATA } from '@/mock/data'
+import { MDM_ORG, type OrgNode } from '@/mock/orgs'
+import { PROF_TREE, type ProfNode } from '@/mock/proftree'
+import { WK_DATA, type UserItem } from '@/mock/data'
 import { useAuditStore } from '@/stores/audit'
 import AuditTag from '@/components/AuditTag.vue'
 
+// ---- 类型与常量 ----
+type OrgRow = OrgNode & { d: number }
+type ProfRow = ProfNode & { d: number }
 const msg = useMessage()
 const audit = useAuditStore()
 const tab = ref('组织与用户')
 const tabs = ['组织与用户', '部门审核人配置', '角色与权限点', '数据权限']
+// ---- /类型与常量 ----
 
-// 组织树
+// ---- 组织与用户 ----
 const orgKw = ref('')
 const appliedOrgKw = ref('')
 const expanded = ref(new Set<string>(['0104']))
 const selOrg = ref('')
 const orgDepth = new Map<string, number>()
-;(function w(ns: any[], d: number) { ns.forEach(n => { orgDepth.set(n.code, d); if (n.children) w(n.children, d + 1) }) })([MDM_ORG], 0)
+// 预先缓存每个节点所在层级，渲染与配人员时直接取深度做缩进，避免逐行回溯父链
+;(function w(ns: OrgNode[], d: number) { ns.forEach(n => { orgDepth.set(n.code, d); if (n.children) w(n.children, d + 1) }) })([MDM_ORG], 0)
 const orgVisible = computed(() => {
   const k = appliedOrgKw.value.trim()
-  const out: any[] = []
-  ;(function cv(ns: any[], d: number) {
+  const out: OrgRow[] = []
+  // 有关键词时临时展开全部层级，保证命中节点及其下级都能被检索到
+  ;(function cv(ns: OrgNode[], d: number) {
     ns.forEach(n => {
       if (!k || n.name.includes(k) || n.code.includes(k)) out.push({ ...n, d })
       if (n.children && (expanded.value.has(n.code) || k)) cv(n.children, d + 1)
@@ -169,25 +185,28 @@ const orgVisible = computed(() => {
   })([MDM_ORG], 0)
   return out
 })
-function toggleOrg(n: any) { expanded.value.has(n.code) ? expanded.value.delete(n.code) : expanded.value.add(n.code) }
-function pickOrg(n: any) { selOrg.value = n.code }
+function toggleOrg(n: OrgRow) { expanded.value.has(n.code) ? expanded.value.delete(n.code) : expanded.value.add(n.code) }
+function pickOrg(n: OrgRow) { selOrg.value = n.code }
 function applyOrg() { appliedOrgKw.value = orgKw.value }
 function resetOrg() { orgKw.value = ''; appliedOrgKw.value = '' }
 
 const userCols = [
-  { title: '姓名 / 账号', key: 'name', minWidth: 120, render: (u: any) => h('div', [h('b', u.name), h('div', { class: 'sub' }, u.acc)]) },
+  { title: '姓名 / 账号', key: 'name', minWidth: 120, render: (u: UserItem) => h('div', [h('b', u.name), h('div', { class: 'sub' }, u.acc)]) },
   { title: '专业', key: 'prof', width: 80 },
   { title: '岗位', key: 'job', width: 100 },
   { title: '平台角色', key: 'role', minWidth: 120 },
-  { title: '状态', key: 'state', width: 70, render: (u: any) => h('span', { class: 'wk-tag ' + (u.state === '正常' ? 'g' : 'r') }, u.state) },
+  { title: '状态', key: 'state', width: 70, render: (u: UserItem) => h('span', { class: 'wk-tag ' + (u.state === '正常' ? 'g' : 'r') }, u.state) },
   { title: '操作', key: 'op', width: 70, render: () => h('a', { class: 'op', onClick: () => msg.info('查看（只读）') }, '查看') }
 ]
+// 未选中机构时展示全量人员，选中后按组织编码精确过滤（子机构不自动带入）
 const userRows = computed(() => WK_DATA.users.filter(u => !selOrg.value || u.org === selOrg.value))
+// ---- /组织与用户 ----
 
-// 部门审核人配置
+// ---- 部门审核人配置 ----
 const audExpanded = ref(new Set<string>())
 const profLabels = new Map<string, string>()
-;(function initAudTree(ns: any[]) {
+// 审核树默认全展开，并缓存专业名称供右侧详情标题回显（配置里只存专业 id）
+;(function initAudTree(ns: ProfNode[]) {
   ns.forEach(n => {
     profLabels.set(n.id, n.label)
     if (n.children) {
@@ -196,9 +215,10 @@ const profLabels = new Map<string, string>()
     }
   })
 })(PROF_TREE)
+// 只收集展开集合覆盖到的分支，收起节点的子级不参与渲染
 const audVisible = computed(() => {
-  const out: any[] = []
-  ;(function collect(ns: any[], d: number) {
+  const out: ProfRow[] = []
+  ;(function collect(ns: ProfNode[], d: number) {
     ns.forEach(n => {
       out.push({ ...n, d })
       if (n.children && audExpanded.value.has(n.id)) collect(n.children, d + 1)
@@ -206,7 +226,7 @@ const audVisible = computed(() => {
   })(PROF_TREE, 0)
   return out
 })
-function toggleAud(n: any) {
+function toggleAud(n: ProfRow) {
   if (!n.children) return
   audExpanded.value.has(n.id) ? audExpanded.value.delete(n.id) : audExpanded.value.add(n.id)
 }
@@ -225,11 +245,13 @@ const techAudPeople = ref([
   { name: '何建民', acc: 'he.jm', job: '主管工程师', state: '正常' }
 ])
 const isMultiAudit = computed(() => selAud.value === MULTI_AUDIT_ID)
+// 主专业 + 副专业的多专业成果统一由技术中心集中审核，不按各专业分别流转
 const audPeople = computed(() => isMultiAudit.value ? techAudPeople.value : baseAudPeople.value)
 const selProfLabel = computed(() => isMultiAudit.value ? '技术中心 · 多专业统一审核' : (profLabels.get(selAud.value) || selAud.value))
 function audStatus(id: string) { const r = audit.resolve(id); return r.status }
-function pickAud(n: any) {
+function pickAud(n: ProfRow) {
   selAud.value = n.id
+  // 开关与部室只取本专业自身配置，未配置独立审核即向上继承最近独立审核节点
   const cfg = audit.resolve(n.id).cfg
   isIndep.value = !!cfg?.on
   if (cfg?.dept) audDept.value = cfg.dept
@@ -241,8 +263,9 @@ function selectMultiAudit() {
 }
 function onSwitchIndep() { msg.success(isIndep.value ? '已标记为独立审核，请选择审核部室与审核人' : '已恢复继承上级审核') }
 function addAuditor() { audPeople.value.push({ name: '新审核人', acc: 'new.auditor', job: '主管工程师', state: '正常' }) }
+// ---- /部门审核人配置 ----
 
-// 角色与数据权限
+// ---- 角色与权限 ----
 const roles = [
   { key: 'reporter', name: '基层报送员' },
   { key: 'unitAdmin', name: '本单位管理员' },
@@ -261,15 +284,20 @@ const permissionRows = [
   { name: '分类字典维护', allow: ['admin'] },
   { name: '用户与权限维护', allow: ['admin'] }
 ]
+// ---- /角色与权限 ----
+
+// ---- 数据权限 ----
 const dataScopes = [
   { role: '矿井人员', scope: '仅见本单位报送内容' },
   { role: '本单位管理员', scope: '本单位报送成果' },
   { role: '机关部室人员（审核人）', scope: '本专业全公司内容' },
   { role: '公司领导', scope: '全部内容与统计' }
 ]
+// ---- /数据权限 ----
 </script>
 
 <style scoped lang="scss">
+/* ---- 审核提示条 ---- */
 .multi-audit-tip { display: flex; align-items: center; gap: 10px; margin: 12px 12px 0; padding: 10px 12px; border: 1px solid #D4E8FD; border-radius: var(--r-md); background: var(--brand-bg); color: var(--brand-active); }
 .mat-copy { flex: 1; min-width: 0; }
 .mat-copy b { font-size: 13px; }
@@ -278,6 +306,7 @@ const dataScopes = [
 .at-default { flex: none; padding: 2px 6px; border-radius: 4px; background: #fff; color: var(--brand-active); font-size: 10px; line-height: 1.4; white-space: nowrap; }
 .aud-tree-caption { margin: 8px 8px 4px; color: var(--t4); font-size: 11px; }
 .ad-rule-hint { margin: -4px 0 10px; color: var(--brand-active); font-size: 12px; line-height: 1.6; }
+/* ---- 树与详情分栏 ---- */
 .org-split, .aud-split { display: grid; grid-template-columns: 280px minmax(0,1fr); }
 .aud-split { grid-template-columns: 300px minmax(0,1fr); }
 .org-tree, .aud-tree { min-width: 0; border-right: 1px solid var(--line2); padding: 10px; max-height: 520px; overflow-y: auto; }
@@ -294,6 +323,7 @@ const dataScopes = [
 .at-row :deep(.audit-tag) { flex: none; white-space: nowrap; }
 .org-table { min-width: 0; padding: 10px; }
 .aud-detail { min-width: 0; padding: 12px 14px; }
+/* ---- 审核详情 ---- */
 .ad-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .ad-head b { font-size: 15px; }
 .ad-switch { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--t2); }
@@ -312,6 +342,7 @@ const dataScopes = [
 .ad-empty { padding: 20px; color: var(--t2); font-size: 13px; background: var(--subtle); border-radius: var(--r-md); }
 .tbl-add { padding: 10px 0; }
 .btn-ghost { padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; color: var(--t2); cursor: pointer; font-size: 12px; }
+/* ---- 权限矩阵 ---- */
 .role-matrix { padding: 16px; }
 .matrix-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .matrix-head > b { font-size: 14px; }
@@ -330,6 +361,7 @@ const dataScopes = [
 .role-matrix .yes { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #F0FDF4; color: var(--success-text); }
 .role-matrix .no { color: var(--t4); }
 .matrix-note { margin: 10px 2px 0; color: var(--t3); font-size: 12px; line-height: 1.7; }
+/* ---- 响应式断点 ---- */
 @include tablet {
   .org-split, .aud-split { grid-template-columns: minmax(0,1fr); }
   .org-tree, .aud-tree { max-height: 320px; border-right: none; border-bottom: 1px solid var(--line2); }

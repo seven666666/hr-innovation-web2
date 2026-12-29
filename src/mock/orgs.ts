@@ -1,3 +1,9 @@
+/**
+ * orgs.ts — 组织架构主数据与编码索引
+ * 职责：维护 MDM 组织树与扁平编码索引，并提供编码取名称工具；组织数据视为只读主数据，前端不提供改写入口
+ */
+
+// ---- 类型定义 ----
 export interface OrgNode {
   code: string
   name: string
@@ -6,6 +12,10 @@ export interface OrgNode {
   children?: OrgNode[]
 }
 
+// ---- /类型定义 ----
+
+// ---- 组织树 ----
+// MDM_ORG 为组织主数据快照，type 取值为 C（公司/单位）与 D（部门/队组），仅允许通过 useOrgStore（组织仓库）读取
 export const MDM_ORG: OrgNode = {code:'0104',name:'四川川煤华荣能源有限责任公司',abbr:'华荣公司',type:'C',children:[
   {code:'010400',name:'四川川煤华荣能源有限责任公司（母公司）',abbr:'华荣母公司',type:'C',children:[
     {code:'01040000',name:'四川川煤华荣能源有限责任公司总部',abbr:'华荣总部',type:'C',children:[
@@ -61,12 +71,18 @@ export const MDM_ORG: OrgNode = {code:'0104',name:'四川川煤华荣能源有�
   ]}
 ]}
 
+// ---- /组织树 ----
+
+// ---- 索引工具 ----
 export const ORG_INDEX: Record<string, OrgNode> = {}
+// 一次性深度遍历建立编码到节点的索引，避免各页面重复查找
 ;(function indexOrg(n: OrgNode) {
   ORG_INDEX[n.code] = n
   n.children?.forEach(indexOrg)
 })(MDM_ORG)
 
+/** 按组织编码取名称，编码不存在时回落为编码本身 */
 export function orgLabel(code: string): string {
   return ORG_INDEX[code]?.name || code
 }
+// ---- /索引工具 ----

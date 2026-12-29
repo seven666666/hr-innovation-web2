@@ -1,4 +1,6 @@
+/* tokens.scss — 设计令牌：颜色 / 字号 / 行高 / 间距 / 版心 / 圆角 / 阴影 / 动效 */
 :root {
+  /* ---- 品牌与状态色 ---- */
   --brand: #0066CC;
   --brand-deep: #0071E3;
   --brand-active: #0359B0;
@@ -9,6 +11,7 @@
   --badge-success: #22C55E;
   --badge-warning: #F59E0B;
   --badge-danger: #EF4444;
+  /* ---- 文本与中性色 ---- */
   --t1: #1D1D1F;
   --t2: #51516C;
   --t3: #8F8FA3;
@@ -19,6 +22,7 @@
   --card: #FFFFFF;
   --subtle: #FAFAFC;
   --grad: linear-gradient(90deg, #0359B0 0%, #0071E3 55%, #0066CC 100%);
+  /* ---- 语义别名 ---- */
   --color-brand-primary: var(--brand);
   --color-brand-hover: var(--brand-deep);
   --color-brand-active: var(--brand-active);
@@ -27,10 +31,12 @@
   --color-text-success: var(--success-text);
   --color-text-warning: var(--warning-text);
   --color-text-danger: var(--danger-text);
+  /* ---- 字体字号 ---- */
   --font: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
   --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 18px; --fs-2xl: 24px;
   --fw-med: 500; --fw-semi: 600; --fw-bold: 700;
   --lh-tight: 1.2; --lh-base: 1.5; --lh-relax: 1.6;
+  /* ---- 版心间距 ---- */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
   --container-page: 1580px;
   --gutter-pc: max(24px, calc((100vw - var(--container-page)) / 2));
@@ -39,6 +45,7 @@
   --header-h: 60px;
   --header-h-mobile: 52px;
   --tabbar-h: 56px;
+  /* ---- 圆角阴影 ---- */
   --r-sm: 8px; --r-md: 11px; --r-lg: 14px; --r-xl: 18px;
   --shadow-sm: 0 1px 2px 0 rgba(0,0,0,.04);
   --shadow-md: 0 4px 14px -2px rgba(0,0,0,.08);

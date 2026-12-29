@@ -1,4 +1,10 @@
+<!--
+  MobileTabbar.vue — 移动端底部导航
+  职责：在手机断点下提供首页 / 成果库 / 我的三个一级入口，并按路由高亮当前项
+  依赖：useRoute、useRouter（路由）；对外 props：无；对外 emits：无
+-->
 <template>
+  <!-- ---- 导航项 ---- -->
   <nav class="mobile-tabbar">
     <div class="mt-item" :class="{ on: $route.path === '/' }" @click="go('/')">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
@@ -19,14 +25,18 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+// ---- 选中判定 ----
 const route = useRoute()
 const router = useRouter()
+// 详情页与搜索结果都归属于成果库层级，个人中心与系统管理都归我的层级
 const isCat = computed(() => route.path.startsWith('/list') || route.path.startsWith('/detail') || route.path === '/search')
 const isMine = computed(() => route.path.startsWith('/mine') || route.path.startsWith('/admin'))
 function go(p: string) { router.push(p) }
+// ---- /选中判定 ----
 </script>
 
 <style scoped lang="scss">
+/* ---- 底部导航 ---- */
 .mobile-tabbar { display: none; }
 @include phone {
   .mobile-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; background: #fff;

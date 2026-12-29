@@ -1,10 +1,10 @@
+/**
+ * index.ts — 全站路由表
+ * 职责：声明页面路由并懒加载视图组件；不承载页面内数据加载与权限校验
+ */
 import { createRouter, createWebHashHistory } from 'vue-router'
 
-const legacyCats: Record<string, { project: string; offset?: number }> = {
-  gongguan: { project: '项目攻关' },
-  chengguo: { project: '成果转化', offset: 4 }
-}
-
+// ---- 路由表 ----
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
@@ -26,16 +26,6 @@ const router = createRouter({
     { path: '/admin/other', component: () => import('@/views/Admin/CfgOther.vue') }
   ]
 })
-
-router.beforeEach(to => {
-  const cat = String(to.params.cat || '')
-  const legacy = legacyCats[cat]
-  if (!legacy) return true
-  if (to.path.startsWith('/detail/')) {
-    const idx = Number(to.params.idx) + (legacy.offset || 0)
-    return { path: `/detail/tech/${idx}`, query: { project: legacy.project } }
-  }
-  return { path: '/list/tech', query: { project: legacy.project } }
-})
+// ---- /路由表 ----
 
 export default router

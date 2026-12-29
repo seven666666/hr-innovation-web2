@@ -1,5 +1,11 @@
+<!--
+  SearchView.vue — 全站搜索结果页
+  职责：跨栏目检索成果，支持栏目、专业、单位、年度筛选与四种排序，并跳转详情
+  依赖：CATS（栏目字典）/ ITEMS（成果数据）/ ContentItem（展示条目类型）/ PROF_TREES（专业树集合）/ ProfNode（专业树节点）/ ResourceCard（成果卡片）
+-->
 <template>
   <div class="search-view">
+    <!-- ---- 搜索工具栏 ---- -->
     <div class="search-toolbar">
       <div class="search-title-row"><h1>全部搜索</h1><span class="search-count">共 {{ results.length }} 项成果</span></div>
       <div class="f-search">
@@ -36,6 +42,7 @@
         </button>
       </div>
     </div>
+    <!-- ---- 结果列表 ---- -->
     <div class="search-results">
       <ResourceCard v-for="(it, i) in results" :key="i" :item="it" @open="goDetail(it)" />
       <div v-if="!results.length" class="empty">
@@ -49,19 +56,31 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CATS, ITEMS } from '@/mock/contents'
+import { CATS, ITEMS, type ContentItem } from '@/mock/contents'
 import ResourceCard from '@/components/ResourceCard.vue'
 import { PROF_TREES, type ProfNode } from '@/mock/proftree'
 
+// ---- 类型定义 ----
+// __cat 记录条目来源栏目，拍平后仍可按栏目筛选并拼出详情地址
+interface SearchRow extends ContentItem { __cat: string }
+// ---- /类型定义 ----
+
+// ---- 数据来源 ----
 const route = useRoute()
 const router = useRouter()
+// ---- /数据来源 ----
+
+// ---- 筛选状态 ----
 const kw = ref(String(route.query.kw || ''))
 const cat = ref(String(route.query.cat || ''))
 const sort = ref(String(route.query.sort || 'date-desc'))
 const prof = ref('')
 const unit = ref('')
 const year = ref('')
+// ---- /筛选状态 ----
 
+// ---- 专业选项 ----
+// 根节点「全部专业」不入选项；value 用节点路径拼接，保证不同分支下的同名节点可区分
 const profOptions = computed(() => {
   const options: { value: string; label: string; labels: Set<string> }[] = []
   function walk(nodes: ProfNode[], parents: string[] = [], depth = 0) {
@@ -84,9 +103,11 @@ const profOptions = computed(() => {
   return options
 })
 const selectedProfLabels = computed(() => profOptions.value.find(p => p.value === prof.value)?.labels)
+// ---- /专业选项 ----
 
+// ---- 检索结果 ----
 const results = computed(() => {
-  let list: any[] = []
+  let list: SearchRow[] = []
   Object.keys(ITEMS).forEach(k => list.push(...ITEMS[k].map(it => ({ ...it, __cat: k }))))
   const k = kw.value.trim()
   if (k) list = list.filter(x => (x.t + x.s + x.person + x.unit + (x.device || '')).includes(k))
@@ -101,17 +122,24 @@ const results = computed(() => {
     return (a.views || 0) - (b.views || 0)
   })
 })
+// ---- /检索结果 ----
+
+// ---- 交互方法 ----
 function doSearch() { /* 数据为响应式，直接触发重渲染 */ }
 function resetAll() { kw.value = ''; cat.value = ''; sort.value = 'date-desc'; prof.value = ''; unit.value = ''; year.value = '' }
-function goDetail(it: any) { const idx = ITEMS[it.__cat].findIndex(x => x.t === it.t); router.push(`/detail/${it.__cat}/${idx}`) }
+// 拍平后原始下标已丢失，按标题回查所属栏目数组定位
+function goDetail(it: SearchRow) { const idx = ITEMS[it.__cat].findIndex(x => x.t === it.t); router.push(`/detail/${it.__cat}/${idx}`) }
+// ---- /交互方法 ----
 </script>
 
 <style scoped lang="scss">
+/* ---- 工具栏骨架 ---- */
 .search-view { max-width: none; margin: 0 auto; padding: 14px var(--gutter-pc) 36px; }
 .search-toolbar { background: #fff; border-bottom: 1px solid var(--line); padding: 16px 20px 12px; border-radius: var(--r-lg); margin-bottom: 14px; }
 .search-title-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
 .search-title-row h1 { font-size: 18px; font-weight: 700; color: var(--t1); margin: 0; }
 .search-count { font-size: 12px; color: var(--t3); font-variant-numeric: tabular-nums; }
+/* ---- 搜索框 ---- */
 .f-search { display: flex; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid var(--line);
   border-radius: var(--r-md); background: var(--subtle); color: var(--t4); height: 38px; }
 .f-search:focus-within { border-color: #91CAFF; box-shadow: 0 0 0 3px rgba(22,119,255,.1); }
@@ -121,6 +149,7 @@ function goDetail(it: any) { const idx = ITEMS[it.__cat].findIndex(x => x.t === 
 .f-search input::placeholder { color: var(--t4); }
 .f-search .filter-search { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px;
   border-radius: var(--r-sm); font-size: 11px; font-weight: 500; color: #fff; background: var(--brand); flex-shrink: 0; cursor: pointer; }
+/* ---- 筛选行 ---- */
 .search-filters { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .search-f { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
 .search-f.grow { flex: 1; min-width: 170px; }
@@ -133,12 +162,14 @@ function goDetail(it: any) { const idx = ITEMS[it.__cat].findIndex(x => x.t === 
   border: 1px solid var(--line); border-radius: var(--r-md); font-size: 12px; color: var(--t2); background: #fff;
   flex-shrink: 0; cursor: pointer; }
 .filter-reset:hover { border-color: #91CAFF; color: var(--brand); }
+/* ---- 结果列表 ---- */
 .search-results { display: flex; flex-direction: column; gap: 6px; }
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 70px 20px;
   color: var(--t3); text-align: center; }
 .empty svg { color: var(--t4); margin-bottom: 14px; }
 .empty b { font-size: 16px; color: var(--t2); font-weight: 600; margin-bottom: 6px; }
 .empty p { font-size: 13px; }
+/* ---- 响应式断点 ---- */
 @include tablet {
   .search-view { padding-right: var(--gutter-tablet); padding-left: var(--gutter-tablet); }
 }
