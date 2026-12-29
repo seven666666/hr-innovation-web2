@@ -1,13 +1,15 @@
 <template>
   <n-config-provider :theme-overrides="themeOverrides">
     <n-message-provider>
-      <AppLayout />
+      <n-dialog-provider>
+        <AppLayout />
+      </n-dialog-provider>
     </n-message-provider>
   </n-config-provider>
 </template>
 
 <script setup lang="ts">
-import { NConfigProvider, NMessageProvider } from 'naive-ui'
+import { NConfigProvider, NDialogProvider, NMessageProvider } from 'naive-ui'
 import AppLayout from '@/layouts/AppLayout.vue'
 
 const themeOverrides = {

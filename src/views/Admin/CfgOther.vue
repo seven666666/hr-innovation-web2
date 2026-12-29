@@ -26,7 +26,7 @@
         <div class="sys-form">
           <div class="wk-field"><label>附件单文件大小上限</label><input v-model="sys.size" /><span class="hint">单位 MB；上传时自动校验文件类型与大小</span></div>
           <div class="wk-field"><label>资料预览水印</label><input :value="'固定启用（不允许配置）'" disabled /><span class="hint">预览行为记录日志</span></div>
-          <div class="wk-field"><label>水印文字</label><input v-model="sys.water" /><span class="hint">仅水印显示文案可维护，策略本身固定</span></div>
+          <div class="wk-field"><label>水印文字</label><input v-model="content.watermarkText" /><span class="hint">全局页面与弹框均显示水印，仅文案可维护</span></div>
           <div class="wk-field"><label>预览日志</label>
             <n-select v-model:value="sys.log" :options="[{ label: '启用', value: '启用' }, { label: '停用', value: '停用' }]" size="small" style="width:160px" /></div>
         </div>
@@ -46,7 +46,7 @@ const content = useContentStore()
 const tab = ref('首页推荐位')
 const tabs = ['首页推荐位', '系统参数']
 const recs = content.recs
-const sys = reactive({ size: '100', water: '华荣创新成果平台 · 内网资料', log: '启用' })
+const sys = reactive({ size: '100', log: '启用' })
 function move(i: number, d: number) {
   const j = i + d
   if (j < 0 || j >= recs.length) return

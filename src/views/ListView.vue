@@ -1,7 +1,7 @@
 <template>
   <div class="list-view">
-    <div class="lv-wrap">
-      <aside class="lv-tree">
+    <div :class="['lv-wrap', { 'no-prof': !hasProfTree }]">
+      <aside v-if="hasProfTree" class="lv-tree">
         <ProfTreePanel :tree="profTree" :sel="profSel" @select="onSelectProf" />
       </aside>
       <div class="lv-main">
@@ -17,24 +17,15 @@
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
-        <!-- 内容头：面包屑 + 移动端专业树开关 -->
-        <div class="cp-head">
-          <button class="mobile-tree-toggle" type="button" @click="toggleMobileTree()" :aria-expanded="mobileTree">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>专业
-          </button>
-          <div class="crumb">
-            <template v-if="profPath.length">
-              <template v-for="(p, i) in profPath" :key="i">
-                <span v-if="i > 0" class="sep">/</span>
-                <b v-if="i === profPath.length - 1">{{ p }}</b>
-                <span v-else>{{ p }}</span>
-              </template>
-            </template>
-            <b v-else>专业分类</b>
-          </div>
+        <div v-if="cat === 'tech'" class="project-cats">
+          <button type="button" :class="{ on: activeProject === '' }" @click="goProject('')">全部</button>
+          <button v-for="p in PROJECT_CATEGORIES" :key="p" type="button" :class="{ on: activeProject === p }" @click="goProject(p)">{{ p }}</button>
         </div>
         <!-- 筛选栏 -->
         <div class="filters">
+          <button v-if="hasProfTree" class="mobile-tree-toggle" type="button" @click="toggleMobileTree()" :aria-expanded="mobileTree">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>专业
+          </button>
           <label class="filter-field" v-if="cat === 'weixiu'"><span>内容</span><input v-model="fContent" placeholder="输入标题或内容关键词" @keydown.enter="applyFilter" /></label>
           <label class="filter-field"><span>单位</span><input v-model="fUnit" placeholder="输入单位名称" @keydown.enter="applyFilter" /></label>
           <label class="filter-field"><span>人员</span><input v-model="fPerson" placeholder="输入完成人" @keydown.enter="applyFilter" /></label>
@@ -54,7 +45,7 @@
         <!-- 卡片列表 + 分页 -->
         <div class="cp-list">
           <div class="cards">
-            <ResourceCard v-for="(it, i) in filtered" :key="i" :item="it" @open="goDetail(i)" />
+            <ResourceCard v-for="it in filtered" :key="it.__idx" :item="it" @open="goDetail(it)" />
           </div>
           <div v-if="!filtered.length" class="empty">
             <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4M8 11h6"/></svg>
@@ -81,6 +72,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CATS, ITEMS } from '@/mock/contents'
+import { PROJECT_CATEGORIES } from '@/mock/taxonomy'
 import { profTreeForCat, type ProfNode } from '@/mock/proftree'
 import ProfTreePanel from '@/components/ProfTreePanel.vue'
 import ResourceCard from '@/components/ResourceCard.vue'
@@ -88,7 +80,12 @@ import ResourceCard from '@/components/ResourceCard.vue'
 const route = useRoute()
 const router = useRouter()
 const cat = computed(() => route.params.cat as string)
+const activeProject = computed(() => {
+  const p = String(route.query.project || '')
+  return PROJECT_CATEGORIES.includes(p) ? p : ''
+})
 const profTree = computed(() => profTreeForCat(cat.value))
+const hasProfTree = computed(() => profTree.value.length > 0)
 
 const profSel = ref('')
 const fContent = ref('')
@@ -99,20 +96,6 @@ const sortBy = ref('date')
 const mobileTree = ref(false)
 const mobileCatsEl = ref<HTMLElement | null>(null)
 
-// 专业路径（用于面包屑）
-const profPath = computed(() => {
-  const id = profSel.value
-  if (!id) return [] as string[]
-  const path: string[] = []
-  ;(function find(arr: ProfNode[], p: string[]): boolean {
-    for (const n of arr) {
-      if (n.id === id) { path.push(...p, n.label); return true }
-      if (n.children && find(n.children, [...p, n.label])) return true
-    }
-    return false
-  })(profTree.value, [])
-  return path
-})
 // 选中专业节点及其全部后代节点的 label 集合（用于过滤）
 const profLabels = computed(() => {
   const id = profSel.value
@@ -136,7 +119,8 @@ const profLabels = computed(() => {
 
 const items = computed(() => ITEMS[cat.value] || [])
 const filtered = computed(() => {
-  let list = items.value
+  let list = items.value.map((x, __idx) => ({ ...x, __idx }))
+  if (cat.value === 'tech' && activeProject.value) list = list.filter(x => x.projectCat === activeProject.value)
   if (profLabels.value) list = list.filter(x => profLabels.value!.has(x.prof))
   if (cat.value === 'weixiu' && fContent.value.trim()) {
     const kw = fContent.value.trim().toLowerCase()
@@ -157,26 +141,30 @@ function scrollCats(dir: number) {
   box.scrollBy({ left: dir * Math.max(150, Math.round(box.clientWidth * .7)), behavior: 'smooth' })
 }
 function goCat(k: string) { router.push(`/list/${k}`) }
+function goProject(p: string) { router.push({ path: `/list/${cat.value}`, query: p ? { project: p } : {} }) }
 function applyFilter() { /* 数据为响应式，直接触发重渲染 */ }
 function resetFilter() { fContent.value = ''; fUnit.value = ''; fPerson.value = ''; fYear.value = ''; sortBy.value = 'date' }
-function goDetail(i: number) { router.push(`/detail/${cat.value}/${i}`) }
-watch(() => route.params.cat, () => { profSel.value = ''; mobileTree.value = false })
+function goDetail(item: { __idx: number }) {
+  router.push({ path: `/detail/${cat.value}/${item.__idx}`, query: activeProject.value ? { project: activeProject.value } : {} })
+}
+watch([() => route.params.cat, activeProject], () => { profSel.value = ''; mobileTree.value = false })
 </script>
 
 <style scoped lang="scss">
 .list-view { width: 100%; min-width: 0; margin: 0 auto; padding-inline: var(--gutter-pc); }
 .lv-wrap { display: grid; grid-template-columns: 260px minmax(0, 1fr); }
+.lv-wrap.no-prof { grid-template-columns: minmax(0, 1fr); }
 .lv-tree { border-right: 1px solid var(--line); background: #fff; padding: 10px; }
 .lv-main { min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
 
 /* 移动端栏目条 */
 .mobile-cats-wrap { display: none; }
-/* 内容头 */
-.cp-head { flex-shrink: 0; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 16px 7px; display: flex; align-items: center; gap: 10px; }
-.crumb { font-size: 11px; color: var(--t3); display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.crumb b { color: var(--brand-active); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crumb .sep { color: var(--t4); }
 .mobile-tree-toggle { display: none; }
+.project-cats { display: flex; align-items: center; gap: 6px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line2); overflow-x: auto; scrollbar-width: none; }
+.project-cats::-webkit-scrollbar { display: none; }
+.project-cats button { flex-shrink: 0; height: 28px; padding: 0 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--subtle); color: var(--t2); font-size: 11.5px; white-space: nowrap; cursor: pointer; }
+.project-cats button:hover { color: var(--brand); border-color: #91CAFF; }
+.project-cats button.on { color: #fff; background: var(--brand); border-color: var(--brand); font-weight: 600; }
 /* 筛选栏 */
 .filters { flex-shrink: 0; display: flex; align-items: flex-end; gap: 8px; padding: 7px 16px 8px; background: #fff; border-bottom: 1px solid var(--line); }
 .filter-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; max-width: 150px; }
@@ -229,12 +217,14 @@ watch(() => route.params.cat, () => { profSel.value = ''; mobileTree.value = fal
   .mcat-arrow { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: var(--brand); border: 1px solid var(--line2); cursor: pointer; }
   .mcat { flex-shrink: 0; height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12px; color: var(--t2); background: var(--subtle); border: 1px solid var(--line); white-space: nowrap; cursor: pointer; }
   .mcat.on { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
-  .cp-head { gap: 8px; padding: 7px 10px; }
+  .project-cats { padding: 7px 10px; gap: 6px; }
+  .project-cats button { height: 27px; padding: 0 11px; font-size: 11px; }
   .cp-list { padding: 7px 10px 12px; }
   .filters { gap: 5px 6px; padding: 6px 10px 7px; flex-wrap: wrap; }
   .filter-field { flex: 1 1 calc(33.333% - 6px); max-width: none; }
   .filter-field input, .filter-field select { height: 27px; padding: 0 6px; font-size: 11px; }
   .filter-search, .filter-reset { height: 27px; padding: 0 8px; font-size: 10.5px; }
+  .mobile-tree-toggle { height: 27px; padding: 0 8px; font-size: 11px; }
 }
 @include small {
   .filter-field { flex-basis: calc(50% - 6px); }

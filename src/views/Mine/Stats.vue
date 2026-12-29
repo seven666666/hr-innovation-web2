@@ -42,7 +42,7 @@
       </template>
       <template v-else>
         <div class="detail-tip">统计结果以上方筛选为准 · 按最近发布时间倒序</div>
-        <n-data-table :columns="detailCols" :data="detailRows" :pagination="{ pageSize: 8 }" size="small" :row-key="(r, i) => i" />
+        <n-data-table :columns="detailCols" :data="detailRows" :pagination="{ pageSize: 8 }" size="small" :row-key="(r: any) => r.id || r.t" />
       </template>
     </div>
   </div>

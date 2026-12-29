@@ -4,6 +4,13 @@
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>返回{{ detailReturn === 'home' ? '首页' : '列表' }}
     </button>
     <div v-if="cat === 'weixiu'" class="video-wrap">
+      <div class="video-title-row">
+        <h1>{{ item.t }}</h1>
+        <button type="button" class="rd-fav-btn" :class="{ on: isFav }" @click="toggleFav">
+          <svg viewBox="0 0 24 24" width="15" height="15" :fill="isFav ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L2.9 9.4l6.3-.9z"/></svg>
+          {{ isFav ? '已收藏' : '收藏' }}
+        </button>
+      </div>
       <VideoPlayer :item="item" />
     </div>
     <div v-else class="rd-layout">
@@ -12,10 +19,15 @@
           <div class="rd-title-row">
             <h1>{{ item.t }}</h1>
             <span v-if="item.tag" class="tag" :class="item.tagc === 'o' ? 'o' : item.tagc === 'g' ? 'g' : 'b'">{{ item.tag }}</span>
+            <button type="button" class="rd-fav-btn" :class="{ on: isFav }" @click="toggleFav">
+              <svg viewBox="0 0 24 24" width="15" height="15" :fill="isFav ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L2.9 9.4l6.3-.9z"/></svg>
+              {{ isFav ? '已收藏' : '收藏' }}
+            </button>
           </div>
           <div class="rd-metabar">
             <div class="rd-meta">
               <span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg><b>栏目</b>{{ CATS[cat]?.name }}</span>
+              <span v-if="item.projectCat"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h12"/></svg><b>项目类别</b>{{ item.projectCat }}</span>
               <span v-if="item.prof"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4 12.4 21.6a2 2 0 0 1-2.8 0L3 15V3h12l5.6 5.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg><b>专业</b>{{ item.prof }}</span>
               <span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13"/></svg><b>单位</b>{{ item.unit }}</span>
               <span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><b>完成人</b>{{ item.person }}</span>
@@ -79,6 +91,7 @@
               <div class="fi-body">
                 <div class="fi-name">{{ f.n }}</div>
                 <div class="fi-meta">{{ f.m }}</div>
+                <div class="fi-remark">用途备注：{{ f.remark || '—' }}</div>
                 <a class="fi-preview" href="javascript:void(0)">在线预览</a>
               </div>
             </div>
@@ -96,32 +109,38 @@ import { useRoute, useRouter } from 'vue-router'
 import { CATS, ITEMS } from '@/mock/contents'
 import CoverImage from '@/components/CoverImage.vue'
 import VideoPlayer from '@/components/VideoPlayer.vue'
+import { useContentStore } from '@/stores/content'
 
 const route = useRoute()
 const router = useRouter()
+const content = useContentStore()
 const cat = computed(() => route.params.cat as string)
 const idx = computed(() => Number(route.params.idx))
 const moreOpen = ref(false)
 const detailReturn = computed(() => (router.options.history.state.back ? 'list' : 'home') as string)
 
 const item = computed(() => (ITEMS[cat.value] || [])[idx.value] || ({} as any))
-const attachments = computed(() => {
-  if (cat.value === 'tuzhi') return [
+const attachments = computed<{ n: string; m: string; remark: string }[]>(() => {
+  let list: { n: string; m: string }[]
+  if (cat.value === 'tuzhi') list = [
     { n: '设计图纸（PDF）', m: 'PDF · 6.8 MB' },
     { n: '设计说明书', m: 'PDF · 2.1 MB' },
     { n: '设备材料明细表', m: 'PDF · 0.9 MB' }
   ]
-  if (cat.value === 'guicheng') return [
+  else if (cat.value === 'guicheng') list = [
     { n: '规程措施正文', m: 'PDF · 1.8 MB' },
     { n: '编制说明', m: 'PDF · 0.8 MB' },
     { n: '审批意见', m: 'PDF · 0.5 MB' }
   ]
-  return [
+  else list = [
     { n: '成果技术说明', m: 'PDF · 2.4 MB' },
     { n: '改造前后对比图纸', m: 'PDF · 8.6 MB' },
     { n: '现场应用照片', m: 'JPG · 1.8 MB' }
   ]
+  return list.map(f => ({ ...f, remark: '' }))
 })
+const isFav = computed(() => content.isFav(cat.value, idx.value))
+function toggleFav() { content.toggleFav(cat.value, idx.value) }
 function goBack() { router.back() }
 </script>
 
@@ -136,6 +155,9 @@ function goBack() { router.back() }
 .rd-title-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
 .rd-title-row h1 { flex: 1; min-width: 0; font-size: 24px; font-weight: 700; line-height: 1.3; margin: 0; }
 .rd-title-row .tag { flex-shrink: 0; margin-top: 5px; }
+.rd-fav-btn { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; height: 28px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--t2); font-size: 12px; cursor: pointer; }
+.rd-fav-btn.on { color: #B26A00; border-color: #FFD591; background: #FFF7E6; }
 .tag { font-size: 10px; flex-shrink: 0; border-radius: 4px; padding: 1px 6px; font-weight: 500; }
 .tag.g { color: var(--success-text); background: #F0F9E8; border: 1px solid #D9F0BE; }
 .tag.o { color: var(--warning-text); background: #FFF7E6; border: 1px solid #FFE0A3; }
@@ -191,10 +213,13 @@ function goBack() { router.back() }
 .rd-attach .fi-body { flex: 1; min-width: 0; }
 .rd-attach .fi-name { font-size: 12px; font-weight: 500; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-attach .fi-meta { font-size: 10.5px; color: var(--t3); margin-top: 2px; }
+.rd-attach .fi-remark { font-size: 10.5px; color: var(--t2); margin-top: 2px; }
 .rd-attach .fi-preview { display: inline-block; font-size: 10.5px; color: var(--brand-deep); margin-top: 3px; }
 .rd-attach .fi-preview:hover { text-decoration: underline; }
 .rd-note { padding-top: 8px; margin-top: 2px; border-top: 1px dashed var(--line); font-size: 10.5px; line-height: 1.55; color: var(--t4); }
 .video-wrap { max-width: 1040px; margin: 0 auto; }
+.video-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.video-title-row h1 { margin: 0; font-size: 22px; line-height: 1.35; }
 @include tablet {
   .detail-view { padding-right: var(--gutter-tablet); padding-left: var(--gutter-tablet); }
   .rd-layout { grid-template-columns: minmax(0, 1fr); }

@@ -56,5 +56,8 @@ export const PROF_TREES: Record<ProfTreeKey, ProfNode[]> = {
 }
 
 export function profTreeForCat(cat: string): ProfNode[] {
-  return cat === 'weixiu' ? WEIXIU_PROF_TREE : cat === 'forum' ? FORUM_PROF_TREE : PROF_TREE
+  return cat === 'hangye' ? []
+    : cat === 'weixiu' ? WEIXIU_PROF_TREE
+    : cat === 'forum' ? FORUM_PROF_TREE
+      : PROF_TREE
 }

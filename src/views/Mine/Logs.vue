@@ -16,7 +16,7 @@
         </button>
         <div class="mp-actions"><button class="filter-search" @click="msg.success('日志已导出（原型演示）')">导出</button></div>
       </div>
-      <n-data-table :columns="cols" :data="rows" :pagination="{ pageSize: 10 }" size="small" :row-key="(r, i) => i" />
+      <n-data-table :columns="cols" :data="rows" :pagination="{ pageSize: 10 }" size="small" :row-key="(r: any) => r.time + r.obj" />
     </div>
   </div>
 </template>

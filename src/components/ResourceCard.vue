@@ -2,6 +2,9 @@
   <div class="card" :class="item.duration ? 'video-card' : ''" @click="$emit('open')">
     <div class="thumb">
       <CoverImage :type="item.type" :alt="item.t" />
+      <button type="button" class="fav-btn" :class="{ on: isFav }" :title="isFav ? '取消收藏' : '收藏'" @click.stop="toggleFav">
+        <svg viewBox="0 0 24 24" width="14" height="14" :fill="isFav ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L2.9 9.4l6.3-.9z"/></svg>
+      </button>
       <span v-if="item.duration" class="thumb-video">▶ {{ item.duration }}</span>
     </div>
     <div class="cbody">
@@ -34,11 +37,24 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { ContentItem } from '@/mock/contents'
+import { ITEMS, type ContentItem } from '@/mock/contents'
 import CoverImage from '@/components/CoverImage.vue'
+import { useContentStore } from '@/stores/content'
 
 const props = defineProps({ item: { type: Object as () => ContentItem, required: true } })
 defineEmits(['open'])
+const content = useContentStore()
+const location = computed(() => {
+  for (const cat of Object.keys(ITEMS)) {
+    const idx = ITEMS[cat].findIndex(x => x === props.item || x.t === props.item.t)
+    if (idx >= 0) return { cat, idx }
+  }
+  return null
+})
+const isFav = computed(() => location.value ? content.isFav(location.value.cat, location.value.idx) : false)
+function toggleFav() {
+  if (location.value) content.toggleFav(location.value.cat, location.value.idx)
+}
 const tagCls = computed(() => {
   const c = props.item.tagc
   return c === 'g' ? 'g' : c === 'o' ? 'o' : 'b'
@@ -54,6 +70,9 @@ const tagCls = computed(() => {
 .card .thumb { width: 84px; height: 58px; border-radius: var(--r-sm); flex-shrink: 0; overflow: hidden;
   background: var(--subtle); position: relative; }
 .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fav-btn { position: absolute; top: 4px; right: 4px; z-index: 2; display: grid; place-items: center; width: 23px; height: 23px;
+  border: 0; border-radius: 50%; background: rgba(15,23,42,.55); color: #fff; cursor: pointer; }
+.fav-btn.on { color: #FFD666; background: rgba(15,23,42,.72); }
 .thumb-video { position: absolute; right: 3px; bottom: 3px; display: inline-flex; align-items: center; gap: 2px;
   padding: 1px 4px; border-radius: 3px; background: rgba(15,23,42,.78); color: #fff; font-size: 9px;
   line-height: 1.3; font-variant-numeric: tabular-nums; }

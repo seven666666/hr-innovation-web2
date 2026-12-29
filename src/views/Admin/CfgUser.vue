@@ -35,10 +35,26 @@
         </div>
       </template>
       <template v-else-if="tab === '部门审核人配置'">
+        <div class="multi-audit-tip">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>
+          </svg>
+          <div class="mat-copy">
+            <b>多专业成果默认由技术中心审核</b>
+            <p>成果同时选择主专业和副专业（即 2 个及以上专业）时，统一分派至技术中心，不按各专业分别流转；请在技术中心节点维护审核人。</p>
+          </div>
+          <button class="btn-ghost" @click="selectMultiAudit">配置技术中心审核人</button>
+        </div>
         <div class="aud-split">
           <div class="aud-tree">
+            <div :class="['at-row', 'multi-audit-node', { on: isMultiAudit }]" @click="selectMultiAudit">
+              <span class="at-caret leaf"></span>
+              <span class="at-name">技术中心</span>
+              <span class="at-default">多专业默认</span>
+            </div>
+            <div class="aud-tree-caption">专业审核配置</div>
             <div v-for="n in audVisible" :key="n.id" :class="['at-row', { on: selAud === n.id }]"
-                 :style="{ paddingLeft: (n.d * 16 + 8) + 'px' }" @click="selAud = n.id">
+                 :style="{ paddingLeft: (n.d * 16 + 8) + 'px' }" @click="pickAud(n)">
               <span :class="['at-caret', { leaf: !n.children }]" @click.stop="toggleAud(n)">
                 <svg v-if="n.children" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4">
                   <path :d="audExpanded.has(n.id) ? 'm6 15 6-6 6 6' : 'm9 6 6 6-6 6'"/>
@@ -51,14 +67,16 @@
           <div class="aud-detail">
             <div class="ad-head">
               <b>{{ selProfLabel }}</b>
-              <span class="ad-switch">
+              <span v-if="!isMultiAudit" class="ad-switch">
                 <label class="switch"><input type="checkbox" v-model="isIndep" @change="onSwitchIndep" /><i></i></label>
                 是否独立审核
               </span>
+              <span v-else class="at-default">系统默认规则</span>
             </div>
             <div v-if="isIndep" class="ad-form">
               <div class="filter-field"><span>审核部室</span>
-                <n-select v-model:value="audDept" :options="deptOpts" size="small" placeholder="选择机关部室" /></div>
+                <n-select v-model:value="audDept" :options="deptOpts" size="small" placeholder="选择机关部室" :disabled="isMultiAudit" /></div>
+              <p v-if="isMultiAudit" class="ad-rule-hint">主专业 + 任意副专业的成果均进入此审核节点，由下方技术中心审核人处理。</p>
               <div class="ad-people">
                 <div class="tbl-row head"><div>姓名 / 账号</div><div>岗位</div><div>状态</div><div>操作</div></div>
                 <div v-for="(p, i) in audPeople" :key="i" class="tbl-row">
@@ -139,7 +157,7 @@ const appliedOrgKw = ref('')
 const expanded = ref(new Set<string>(['0104']))
 const selOrg = ref('')
 const orgDepth = new Map<string, number>()
-;(function w(ns: any[], d: number) { ns.forEach(n => { orgDepth.set(n.code, d); if (n.children) w(n.children, d + 1) }) })([MDM_ORG])
+;(function w(ns: any[], d: number) { ns.forEach(n => { orgDepth.set(n.code, d); if (n.children) w(n.children, d + 1) }) })([MDM_ORG], 0)
 const orgVisible = computed(() => {
   const k = appliedOrgKw.value.trim()
   const out: any[] = []
@@ -148,7 +166,7 @@ const orgVisible = computed(() => {
       if (!k || n.name.includes(k) || n.code.includes(k)) out.push({ ...n, d })
       if (n.children && (expanded.value.has(n.code) || k)) cv(n.children, d + 1)
     })
-  })([MDM_ORG])
+  })([MDM_ORG], 0)
   return out
 })
 function toggleOrg(n: any) { expanded.value.has(n.code) ? expanded.value.delete(n.code) : expanded.value.add(n.code) }
@@ -192,16 +210,35 @@ function toggleAud(n: any) {
   if (!n.children) return
   audExpanded.value.has(n.id) ? audExpanded.value.delete(n.id) : audExpanded.value.add(n.id)
 }
+const MULTI_AUDIT_ID = '__multi-prof__'
 const selAud = ref('ytsf')
 const isIndep = ref(true)
 const audDept = ref('0104003905')
 const deptOpts = [
-  { label: '生产技术部', value: '0104003903' }, { label: '安全监察部', value: '0104003904' },
-  { label: '通风防突部', value: '0104003905' }, { label: '机电运输部', value: '0104003906' }, { label: '地质测量部', value: '0104003907' }
+  { label: '生产技术部', value: '0104003903' }, { label: '安全监管部', value: '0104003904' },
+  { label: '通风防突部', value: '0104003905' }, { label: '机电运输部', value: '0104003906' },
+  { label: '地质测量部', value: '0104003907' }, { label: '技术中心', value: '0104003908' }
 ]
-const audPeople = ref(WK_DATA.users.filter(u => u.role.includes('审核')).map(u => ({ name: u.name, acc: u.acc, job: u.job, state: u.state })))
-const selProfLabel = computed(() => profLabels.get(selAud.value) || selAud.value)
+const baseAudPeople = ref(WK_DATA.users.filter(u => u.role.includes('审核')).map(u => ({ name: u.name, acc: u.acc, job: u.job, state: u.state })))
+const techAudPeople = ref([
+  { name: '郑国栋', acc: 'zheng.gd', job: '主任工程师', state: '正常' },
+  { name: '何建民', acc: 'he.jm', job: '主管工程师', state: '正常' }
+])
+const isMultiAudit = computed(() => selAud.value === MULTI_AUDIT_ID)
+const audPeople = computed(() => isMultiAudit.value ? techAudPeople.value : baseAudPeople.value)
+const selProfLabel = computed(() => isMultiAudit.value ? '技术中心 · 多专业统一审核' : (profLabels.get(selAud.value) || selAud.value))
 function audStatus(id: string) { const r = audit.resolve(id); return r.status }
+function pickAud(n: any) {
+  selAud.value = n.id
+  const cfg = audit.resolve(n.id).cfg
+  isIndep.value = !!cfg?.on
+  if (cfg?.dept) audDept.value = cfg.dept
+}
+function selectMultiAudit() {
+  selAud.value = MULTI_AUDIT_ID
+  isIndep.value = true
+  audDept.value = '0104003908'
+}
 function onSwitchIndep() { msg.success(isIndep.value ? '已标记为独立审核，请选择审核部室与审核人' : '已恢复继承上级审核') }
 function addAuditor() { audPeople.value.push({ name: '新审核人', acc: 'new.auditor', job: '主管工程师', state: '正常' }) }
 
@@ -233,6 +270,14 @@ const dataScopes = [
 </script>
 
 <style scoped lang="scss">
+.multi-audit-tip { display: flex; align-items: center; gap: 10px; margin: 12px 12px 0; padding: 10px 12px; border: 1px solid #D4E8FD; border-radius: var(--r-md); background: var(--brand-bg); color: var(--brand-active); }
+.mat-copy { flex: 1; min-width: 0; }
+.mat-copy b { font-size: 13px; }
+.mat-copy p { margin-top: 3px; font-size: 12px; line-height: 1.6; color: var(--t2); }
+.multi-audit-node { margin-bottom: 6px; }
+.at-default { flex: none; padding: 2px 6px; border-radius: 4px; background: #fff; color: var(--brand-active); font-size: 10px; line-height: 1.4; white-space: nowrap; }
+.aud-tree-caption { margin: 8px 8px 4px; color: var(--t4); font-size: 11px; }
+.ad-rule-hint { margin: -4px 0 10px; color: var(--brand-active); font-size: 12px; line-height: 1.6; }
 .org-split, .aud-split { display: grid; grid-template-columns: 280px minmax(0,1fr); }
 .aud-split { grid-template-columns: 300px minmax(0,1fr); }
 .org-tree, .aud-tree { min-width: 0; border-right: 1px solid var(--line2); padding: 10px; max-height: 520px; overflow-y: auto; }
@@ -290,6 +335,8 @@ const dataScopes = [
   .org-tree, .aud-tree { max-height: 320px; border-right: none; border-bottom: 1px solid var(--line2); }
 }
 @include phone {
+  .multi-audit-tip { align-items: flex-start; flex-wrap: wrap; margin: 10px 10px 0; }
+  .multi-audit-tip .btn-ghost { margin-left: 27px; }
   .aud-detail, .role-matrix { padding: 12px 10px; }
   .ad-head { align-items: flex-start; flex-direction: column; }
   .matrix-head { align-items: flex-start; }

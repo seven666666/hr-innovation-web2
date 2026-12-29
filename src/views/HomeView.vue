@@ -179,18 +179,17 @@ const router = useRouter()
 const user = useUserStore()
 const content = useContentStore()
 
-const all = computed(() => { const o: any[] = []; Object.keys(ITEMS).forEach(k => o.push(...ITEMS[k])); return o })
+const all = computed(() => Object.entries(ITEMS).flatMap(([cat, list]) =>
+  list.map((item, idx) => ({ ...item, cat, idx }))))
 const awardCount = computed(() => all.value.filter(x => x.tag === '已获奖').length)
 const favCount = computed(() => content.favs.length)
 const viewCount = computed(() => all.value.reduce((s, x) => s + (x.views || 0), 0).toLocaleString('en-US'))
 
-// 推荐位：按浏览量取 Top3（与原型一致）
-const recs = computed(() => all.value.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 3).map(it => ({ cat: keyOf(it.t), idx: all.value.indexOf(it), it })))
-const latest = computed(() => all.value.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(it => ({ cat: keyOf(it.t), idx: all.value.indexOf(it), it })))
-const awards = computed(() => all.value.filter(x => x.tag === '已获奖').slice(0, 5).map(it => ({ cat: keyOf(it.t), idx: all.value.indexOf(it), it })))
-const hot = computed(() => all.value.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5).map(it => ({ cat: keyOf(it.t), idx: all.value.indexOf(it), it })))
-
-function keyOf(t: string): string { for (const k of Object.keys(ITEMS)) if (ITEMS[k].some(x => x.t === t)) return k; return 'xiaogai' }
+const located = (list: typeof all.value) => list.map(it => ({ cat: it.cat, idx: it.idx, it }))
+const recs = computed(() => located(all.value.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 3)))
+const latest = computed(() => located(all.value.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)))
+const awards = computed(() => located(all.value.filter(x => x.tag === '已获奖').slice(0, 5)))
+const hot = computed(() => located(all.value.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5)))
 function greeting() { const h = new Date().getHours(); return h < 12 ? '早上好' : h < 18 ? '下午好' : '晚上好' }
 function today() { const d = new Date(); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日` }
 function go(p: string) { router.push(p) }

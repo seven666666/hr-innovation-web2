@@ -18,7 +18,7 @@
         <span class="search-f"><label>专业</label>
           <select v-model="prof">
             <option value="">全部专业</option>
-            <option v-for="p in profOptions" :key="p" :value="p">{{ p }}</option>
+            <option v-for="p in profOptions" :key="p.value" :value="p.value">{{ p.label }}</option>
           </select></span>
         <span class="search-f grow"><label>报送单位</label><input v-model="unit" placeholder="输入单位名称" /></span>
         <span class="search-f"><label>发布年度</label>
@@ -51,6 +51,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CATS, ITEMS } from '@/mock/contents'
 import ResourceCard from '@/components/ResourceCard.vue'
+import { PROF_TREES, type ProfNode } from '@/mock/proftree'
 
 const route = useRoute()
 const router = useRouter()
@@ -62,10 +63,27 @@ const unit = ref('')
 const year = ref('')
 
 const profOptions = computed(() => {
-  const set = new Set<string>()
-  Object.keys(ITEMS).forEach(k => ITEMS[k].forEach(x => x.prof && set.add(x.prof)))
-  return [...set]
+  const options: { value: string; label: string; labels: Set<string> }[] = []
+  function walk(nodes: ProfNode[], parents: string[] = [], depth = 0) {
+    nodes.forEach(node => {
+      if (node.label !== '全部专业') {
+        const path = [...parents, node.label]
+        const labels = new Set<string>()
+        ;(function collect(n: ProfNode) {
+          labels.add(n.label)
+          n.children?.forEach(collect)
+        })(node)
+        options.push({ value: path.join('/'), label: '　'.repeat(depth) + node.label, labels })
+        if (node.children) walk(node.children, path, depth + 1)
+      } else if (node.children) {
+        walk(node.children, parents, depth)
+      }
+    })
+  }
+  Object.values(PROF_TREES).forEach(tree => walk(tree))
+  return options
 })
+const selectedProfLabels = computed(() => profOptions.value.find(p => p.value === prof.value)?.labels)
 
 const results = computed(() => {
   let list: any[] = []
@@ -73,7 +91,7 @@ const results = computed(() => {
   const k = kw.value.trim()
   if (k) list = list.filter(x => (x.t + x.s + x.person + x.unit + (x.device || '')).includes(k))
   if (cat.value) list = list.filter(x => x.__cat === cat.value)
-  if (prof.value) list = list.filter(x => x.prof === prof.value)
+  if (selectedProfLabels.value) list = list.filter(x => selectedProfLabels.value?.has(x.prof))
   if (unit.value.trim()) list = list.filter(x => x.unit.includes(unit.value.trim()))
   if (year.value) list = list.filter(x => x.date.startsWith(year.value))
   return list.slice().sort((a, b) => {

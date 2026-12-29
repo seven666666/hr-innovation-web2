@@ -29,18 +29,13 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UserMenu from '@/components/UserMenu.vue'
+import { CATS } from '@/mock/contents'
 
 const route = useRoute()
 const router = useRouter()
 const navList = [
   { cat: 'home', name: '首页' },
-  { cat: 'xiaogai', name: '小改小革' },
-  { cat: 'gongguan', name: '技术攻关' },
-  { cat: 'weixiu', name: '维修技术' },
-  { cat: 'chengguo', name: '科技成果' },
-  { cat: 'guicheng', name: '规程措施' },
-  { cat: 'tuzhi', name: '优秀设计图纸' },
-  { cat: 'forum', name: '专业论坛' }
+  ...Object.entries(CATS).map(([cat, def]) => ({ cat, name: def.name }))
 ]
 const curCat = computed(() => (route.path === '/' ? 'home' : (route.params.cat as string || '')))
 function goHome() { router.push('/') }

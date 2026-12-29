@@ -45,6 +45,7 @@ svg { display: block; }
 .mine-page .ops { display: flex; align-items: center; gap: 10px; }
 .mine-page .op { font-size: var(--fs-xs); color: var(--brand); white-space: nowrap; cursor: pointer; }
 .mine-page .op.dan { color: var(--danger-text); }
+.mine-page .op.is-disabled { color: var(--t4); cursor: not-allowed; }
 @include tablet {
   .page, .mine-page { padding-left: var(--gutter-tablet); padding-right: var(--gutter-tablet); }
 }

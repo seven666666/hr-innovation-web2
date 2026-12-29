@@ -13,6 +13,16 @@
             <div class="ops"><a class="op" @click="msg.info('编辑资源类型（原型演示）')">编辑</a></div>
           </div>
         </div>
+        <div class="project-cat-config">
+          <div class="pc-head"><h2>技术创新 · 项目类别</h2><span>仅资源类型为「技术创新」时显示且必填，不参与审核分派</span></div>
+          <div class="pc-list">
+            <div v-for="(p, i) in projectCats" :key="i" class="pc-row">
+              <input v-model="p.name" class="inline-input" @blur="msg.success('已保存：' + p.name)" />
+              <a class="op dan" @click="projectCats.splice(i, 1)">删除</a>
+            </div>
+          </div>
+          <button class="btn-ghost pc-add" @click="projectCats.push({ name: '新项目类别' })">＋ 新增项目类别</button>
+        </div>
       </template>
       <template v-else-if="tab === '专业树'">
         <div class="prof-subtabs">
@@ -51,16 +61,18 @@ import { computed, ref, watch } from 'vue'
 import { useMessage } from 'naive-ui'
 import { useDictStore } from '@/stores/dict'
 import { PROF_TREES, type ProfTreeKey } from '@/mock/proftree'
+import { PROJECT_CATEGORIES } from '@/mock/taxonomy'
 
 const msg = useMessage()
 const dict = useDictStore()
 const tab = ref('资源类型')
 const tabs = ['资源类型', '专业树', '设备类型', '常见故障类别']
 const types = dict.types
+const projectCats = ref(PROJECT_CATEGORIES.map(name => ({ name })))
 const profGroups: { key: ProfTreeKey; label: string; tip: string }[] = [
-  { key: 'general', label: '一般专业', tip: '维护小改小革、技术攻关、科技成果等一般成果使用的专业分类；是否独立审核统一在「用户与权限 · 部门审核人配置」维护' },
+  { key: 'general', label: '一般专业', tip: '维护技术创新各项目类别、小改小革、规程措施等一般成果使用的专业分类；是否独立审核统一在「用户与权限 · 部门审核人配置」维护' },
   { key: 'weixiu', label: '维修视频专业', tip: '单独维护「维修技术」栏目左侧的视频专业分类，当前包括变频类、采煤机类' },
-  { key: 'forum', label: '论坛专业', tip: '单独维护「专业论坛」栏目左侧的论坛专业分类，与一般专业、维修视频专业互不影响' }
+  { key: 'forum', label: '论坛专业', tip: '单独维护「专业论坛」栏目左侧的论坛专业分类，与其他专业树互不影响' }
 ]
 const profGroup = ref<ProfTreeKey>('general')
 const activeProfGroup = computed(() => profGroups.find(g => g.key === profGroup.value)!)
@@ -113,6 +125,15 @@ const dictItems = ref([{ name: '主通风机' }, { name: '提升机' }, { name: 
 .prof-name b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prof-node .ops { justify-content: flex-end; }
 .tbl-add { padding: 10px 14px; }
+.project-cat-config { margin: 16px 14px 14px; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
+.pc-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 11px 14px; background: var(--subtle); border-bottom: 1px solid var(--line2); }
+.pc-head h2 { margin: 0; font-size: 13px; color: var(--t1); }
+.pc-head span { font-size: 11.5px; color: var(--t3); }
+.pc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; padding: 6px 14px; }
+.pc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; border-bottom: 1px dashed var(--line2); }
+.pc-row:last-child { border-bottom: 0; }
+.pc-row .inline-input { flex: 1; }
+.pc-add { margin: 8px 14px 12px; }
 .btn-ghost { padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; color: var(--t2); cursor: pointer; font-size: 12px; }
 .inline-input { min-width: 0; max-width: 100%; border: 1px solid transparent; border-radius: 4px; padding: 4px 6px; font-size: 13px; background: transparent; }
 .inline-input:focus { border-color: var(--brand); background: #fff; outline: none; }
